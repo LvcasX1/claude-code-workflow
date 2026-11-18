@@ -26,7 +26,7 @@ flowchart TD
     E -- No --> H[Commit]
 ```
 
-> Quick alternative: the built-in **`/code-review`** (alias `/review`) reviews the current diff or a PR for correctness bugs at a chosen effort (`/code-review high`, `--fix` to apply, `--comment` to post inline on a PR). **`/security-review`** does the same for security issues, and **`/simplify`** cleans up reuse and complexity. Use these for a fast pass; use the Superpowers loop below when you want the review tied to a plan.
+> Quick alternative: the built-in **`/code-review`**, **`/security-review`**, and **`/simplify`** give a fast pass without a plan — see [Native `/code-review` and `/simplify`](#native-code-review-and-simplify). Use the Superpowers loop below when you want the review tied to a plan.
 
 1. Run `/superpowers:requesting-code-review` — Claude reviews the implementation against the original plan and coding standards, then produces a structured report: issues found, severity, suggested fixes.
 
