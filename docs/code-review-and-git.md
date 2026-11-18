@@ -26,9 +26,11 @@ flowchart TD
     E -- No --> H[Commit]
 ```
 
+> Quick alternative: the built-in **`/code-review`** (alias `/review`) reviews the current diff or a PR for correctness bugs at a chosen effort (`/code-review high`, `--fix` to apply, `--comment` to post inline on a PR). **`/security-review`** does the same for security issues, and **`/simplify`** cleans up reuse and complexity. Use these for a fast pass; use the Superpowers loop below when you want the review tied to a plan.
+
 1. Run `/superpowers:requesting-code-review` — Claude reviews the implementation against the original plan and coding standards, then produces a structured report: issues found, severity, suggested fixes.
 
-2. Review the pending diff. Claude Code surfaces changes inline in the terminal — press `y` to accept a hunk, `n` to reject, or `e` to edit it. For a full side-by-side view, pipe the diff through your preferred viewer or open it in your editor directly from the working directory.
+2. Review the pending diff — `git diff`, or your IDE (the VS Code and JetBrains integrations show Claude's edits as native diffs).
 
 3. If the review flagged issues, run `/superpowers:receiving-code-review` before applying the suggested changes. This skill enforces that Claude verifies its suggestions are technically sound rather than agreeing with feedback blindly.
 
@@ -155,8 +157,8 @@ Stripe requires idempotency keys for all POST requests to prevent
 duplicate charges on retried requests.
 ```
 
-Claude Code generates commit messages following this format when the `/commit` command is run. Review the suggested message before confirming.
+Ask Claude to "commit this" and it follows this format (especially with the rule in `CLAUDE.md`). For a repeatable flow, wrap it in a skill — see the [`/ship-pr` example](skills.md#example-a-ship-pr-skill) — or install `commit-commands@claude-plugins-official` for ready-made `/commit` and `/commit-push-pr` skills.
 
 ### Atomic commits, no co-authoring
 
-This workflow keeps commits **atomic, short, and free of any `Co-Authored-By` / "Generated with Claude Code" trailer.** The `ship-pr` skill writes commits this way by default. To make the rule stick across sessions — and to enforce it deterministically — see [Memory & Rules → Worked example](memory-and-rules.md#worked-example-atomic-commits-no-co-authoring), which shows the same rule encoded in `CLAUDE.md`, in memory, and as a git hook.
+This workflow keeps commits **atomic, short, and free of any `Co-Authored-By` / "Generated with Claude Code" trailer.** Turn off Claude Code's own trailer with the [`attribution` setting](setup.md#commit-attribution). To make the rest of the rule stick across sessions — and to enforce it deterministically — see [Memory & Rules → Worked example](memory-and-rules.md#worked-example-atomic-commits-no-co-authoring), which shows the same rule encoded in `CLAUDE.md`, in memory, and as a git hook.

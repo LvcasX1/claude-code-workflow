@@ -93,7 +93,7 @@ The reconstructed source gives a rough sense of where the weight sits:
 |-----------|-----------------|------|
 | `utils/` | 564 | Helpers and plumbing |
 | `components/` | 389 | UI components |
-| `commands/` | 189 | Slash commands |
+| `commands/` | 189 | Built-in slash commands |
 | `tools/` | 184 | Built-in tool implementations |
 | `services/` | 130 | Core services |
 | `hooks/` | 104 | Lifecycle hook handling |
@@ -112,7 +112,7 @@ The internals aren't trivia — they explain the workflow choices in the rest of
 
 - **Context is finite and it *is* the state.** That's why you keep the main conversation lean, push exploration into [subagents](workflow.md#agent-dispatch), move big jobs into [workflows](capabilities.md#dynamic-workflows) so intermediate results never enter your array, and write [handoff docs](session-continuity.md) when a session gets long.
 - **There's no hidden memory.** If you want a rule applied every time, it has to be in the array on every turn (`CLAUDE.md`, [memory](memory-and-rules.md)) or enforced outside the model ([hooks](setup.md#hooks)).
-- **The model chooses tools.** Good tool descriptions and good [skills](skills-vs-commands.md) are how you bias those choices — you're shaping the inputs to a forward pass, not configuring a router.
+- **The model chooses tools.** Good tool descriptions and good [skills](skills.md) are how you bias those choices — you're shaping the inputs to a forward pass, not configuring a router.
 - **Plan mode is a constraint on stage 7.** It simply withholds the editing tools until you approve, which is why it's safe to let Claude think freely in plan mode.
 
 > Explore the full interactive teardown at **[ccunpacked.dev](https://ccunpacked.dev/)**. System-prompt and tool-description archive: [Piebald-AI/claude-code-system-prompts](https://github.com/Piebald-AI/claude-code-system-prompts). Official loop docs: [How the agent loop works](https://code.claude.com/docs/en/agent-sdk/agent-loop).

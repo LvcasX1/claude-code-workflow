@@ -1,6 +1,6 @@
 # Creating Your Own MCP
 
-A custom MCP lets you expose any tool, data source, or internal system to Claude Code as a first-class tool it can call during tasks. The `@modelcontextprotocol/sdk` handles the protocol; you write the tools. (For when an MCP is the right choice versus a skill, command, or subagent, see [Skills vs Commands](skills-vs-commands.md#what-is-an-mcp).)
+A custom MCP lets you expose any tool, data source, or internal system to Claude Code as a first-class tool it can call during tasks. The `@modelcontextprotocol/sdk` handles the protocol; you write the tools. (For when an MCP is the right choice versus a skill, subagent, or hook, see [Skills → Skills vs subagents, MCP, and hooks](skills.md#skills-vs-subagents-mcp-and-hooks).)
 
 The example below builds a project context server: an MCP that exposes internal project metadata and a file search tool, giving Claude accurate information about the repository that it could not reliably infer from the code alone.
 
@@ -82,13 +82,17 @@ const server = new McpServer({
 });
 
 // Tool 1: return structured metadata about the project
-server.tool(
+server.registerTool(
   "get_project_info",
-  "Returns ownership, status, and architecture metadata for the project",
   {
-    section: z
-      .enum(["overview", "architecture", "team", "dependencies"])
-      .describe("Which section of the project metadata to return"),
+    title: "Project info",
+    description: "Returns ownership, status, and architecture metadata for the project",
+    inputSchema: {
+      section: z
+        .enum(["overview", "architecture", "team", "dependencies"])
+        .describe("Which section of the project metadata to return"),
+    },
+    annotations: { readOnlyHint: true },
   },
   async ({ section }) => {
     const metadata: Record<string, string> = {
@@ -112,14 +116,18 @@ server.tool(
 );
 
 // Tool 2: search for files under a directory by extension
-server.tool(
+server.registerTool(
   "find_files",
-  "Lists files under a given directory filtered by extension",
   {
-    directory: z.string().describe("Relative path to search from the repo root"),
-    extension: z
-      .string()
-      .describe("File extension to filter by, including the dot (e.g. .py, .ts)"),
+    title: "Find files",
+    description: "Lists files under a given directory filtered by extension",
+    inputSchema: {
+      directory: z.string().describe("Relative path to search from the repo root"),
+      extension: z
+        .string()
+        .describe("File extension to filter by, including the dot (e.g. .py, .ts)"),
+    },
+    annotations: { readOnlyHint: true },
   },
   async ({ directory, extension }) => {
     const results: string[] = [];
@@ -182,7 +190,7 @@ During development, use `tsx` to skip the build step and run TypeScript directly
 claude mcp add project-context -- npx tsx /absolute/path/to/my-mcp/src/index.ts
 ```
 
-For a project-scoped registration that every contributor picks up automatically, add the server to `.mcp.json` instead — see [Setup → Project-scoped MCP Configuration](setup.md#project-scoped-mcp-configuration-with-mcpjson).
+Add `--scope project` to write it into `.mcp.json` for the whole team, or `--scope user` to load it in every project. For a project-scoped registration that every contributor picks up automatically, add the server to `.mcp.json` instead — see [Setup → Project-scoped MCP Configuration](setup.md#project-scoped-mcp-configuration-with-mcpjson).
 
 ---
 
@@ -212,3 +220,5 @@ For distribution, publish the package to npm and register it via `npx`:
 ```bash
 claude mcp add project-context -- npx -y my-mcp-package
 ```
+
+To ship it alongside skills and hooks, wrap it in a **plugin**: put the server config in the plugin's `.mcp.json` (paths via `${CLAUDE_PLUGIN_ROOT}`) and teammates get it with one `claude plugin install`. The `mcp-server-dev` and `plugin-dev` plugins in `claude-plugins-official` scaffold both.

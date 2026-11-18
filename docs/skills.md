@@ -1,130 +1,224 @@
-# Skills vs Commands (and Subagents, and MCP)
+# Skills
 
-Four extension mechanisms in Claude Code get confused constantly because they overlap in what they *can* do. The distinction that actually matters is **who triggers them** and **what they contain**. Get that right and the choice is usually obvious.
+Skills are how you teach Claude Code to do a recurring kind of work the *right* way, every time. They used to share the stage with custom slash commands (`.claude/commands/*.md`); that split is gone. **Commands have been merged into skills.** A skill is invocable as `/name` exactly like a command was, and it can also fire on its own when Claude sees the task matches. Old command files still load for backward compatibility, but there is no reason to write new ones.
 
-- [The one-paragraph version](#the-one-paragraph-version)
-- [What is a Skill?](#what-is-a-skill)
-- [What is a Command?](#what-is-a-command)
-- [What is a Subagent?](#what-is-a-subagent)
-- [What is an MCP?](#what-is-an-mcp)
-- [Side-by-side](#side-by-side)
-- [Decision guide](#decision-guide)
-- [When NOT to use each](#when-not-to-use-each)
-
----
-
-## The one-paragraph version
-
-A **command** is a shortcut *you* type to fire a known prompt. A **skill** is a packaged procedure *Claude* loads when it's relevant, to do something the right way every time. A **subagent** is a *separate context window* you delegate a chunk of work to. An **MCP** is a *set of tools* that connects Claude to an external system or data source. Commands and skills change *what Claude does*; subagents change *where it does it*; MCP changes *what it can reach*.
+- [What a skill is](#what-a-skill-is)
+- [Anatomy of a skill](#anatomy-of-a-skill)
+- [Frontmatter reference](#frontmatter-reference)
+- [Arguments and dynamic context](#arguments-and-dynamic-context)
+- [Who invokes it: model, user, or both](#who-invokes-it-model-user-or-both)
+- [Where skills live](#where-skills-live)
+- [Example: a `/ship-pr` skill](#example-a-ship-pr-skill)
+- [Writing good skills](#writing-good-skills)
+- [Skills vs subagents, MCP, and hooks](#skills-vs-subagents-mcp-and-hooks)
+- [Migrating old commands](#migrating-old-commands)
 
 ---
 
-## What is a Skill?
+## What a skill is
 
-A skill is a folder — a `SKILL.md` with instructions, optionally plus bundled scripts, reference files, and templates. It encodes **how to do something well**: the steps, the discipline, the gotchas.
+A skill is a folder with a `SKILL.md` at its root — instructions plus optional scripts, reference files, and templates. It encodes **how to do something well**: the steps, the discipline, the gotchas.
 
-The defining trait: **skills are (primarily) model-invoked.** Claude reads the short description of every available skill and, when your task matches, loads the full skill and follows it — often without you naming it. Superpowers leans on this hard: ask to "build a feature" and the brainstorming skill activates on its own; hit a bug and the systematic-debugging skill kicks in.
+At session start Claude sees only each skill's `name` and `description` (a few dozen tokens apiece). When your request matches a description — or you type `/skill-name` — the full `SKILL.md` loads into context and Claude follows it. Reference files inside the folder load only if the instructions point to them. This **progressive disclosure** is why you can have dozens of skills installed without paying for them on every turn.
 
-Skills can also be user-invoked (`/skill-name`) when you want to force one.
+Superpowers leans on this hard: ask to "build a feature" and `superpowers:brainstorming` activates on its own; hit a bug and `superpowers:systematic-debugging` kicks in.
+
+Built-in skills ship with Claude Code too — `/code-review` (alias `/review`), `/simplify`, `/loop`, `/run`, `/verify`, `/debug`, and others. Type `/skills` to see everything available in the current session.
+
+---
+
+## Anatomy of a skill
 
 ```
-my-skill/
-  SKILL.md          # name, description (used for matching), instructions
-  reference.md      # loaded only when needed (progressive disclosure)
-  scripts/run.sh    # bundled helper the skill can call
+.claude/skills/ship-pr/
+├── SKILL.md            # required: frontmatter + instructions
+├── template.md         # loaded only when SKILL.md says to read it
+├── reference/
+│   └── ci-checks.md    # deep detail, read on demand
+└── scripts/
+    └── pr-body.sh      # helper the skill runs; its code never enters context
 ```
 
-**Use a skill when:** there's a *right way* to do a recurring kind of work and you want it applied consistently — TDD, debugging, code review, writing a plan, grilling a design. Skills carry process and judgment, not just a prompt.
-
-Examples in this workflow: `superpowers:test-driven-development`, `superpowers:systematic-debugging`, `superpowers:writing-plans`, `grill-me`, `handoff`.
-
-> Creating your own: the `write-a-skill` / `writing-skills` skills scaffold one with proper structure and progressive disclosure.
-
----
-
-## What is a Command?
-
-A command is a **user-triggered prompt template** — a Markdown file under `.claude/commands/` (or provided by a plugin) that you invoke by typing `/name`. It expands into a prompt, optionally with arguments.
-
-The defining trait: **commands are user-invoked and deterministic in *triggering*.** Nothing fires a command except you typing it. It's a keyboard shortcut for a chunk of instruction you'd otherwise retype.
+`SKILL.md` is Markdown with YAML frontmatter:
 
 ```markdown
 ---
-description: Open a PR with a filled template
+name: ship-pr
+description: Commit staged work and open a PR with the team template. Use when the user says "ship it", "open a PR", or "commit and push".
 ---
-Review the staged diff and open a pull request. Use the template in
-.github/PULL_REQUEST_TEMPLATE.md. Title in imperative mood. $ARGUMENTS
+
+# Ship a PR
+
+1. Run `git status` and `git diff --staged`. If nothing is staged, stop and ask.
+2. ...
 ```
 
-```
-/ship-pr fixes the rate-limit race condition
-```
-
-**Use a command when:** you repeatedly type the same instruction to start a known action, and you want it on a slash. Commands are about *convenience and consistency of invocation*, not about teaching Claude a procedure.
-
-### Skill vs Command — the real difference
-
-They blur because a skill can be invoked like a command and a command can contain procedural instructions. The clean split:
-
-| | Skill | Command |
-|--|-------|---------|
-| Who triggers it | Claude (auto), or you | Only you |
-| Primary purpose | Encode *how* to do something | Fire a known prompt fast |
-| Contents | Instructions + scripts + references, progressive disclosure | A prompt template + arguments |
-| Activates on its own? | Yes, when relevant | Never |
-| Good for | Process, discipline, judgment | Shortcuts, ceremony, repeated kickoffs |
-
-Heuristic: **if you'd want it to happen automatically when the situation arises, it's a skill. If it should only happen when you ask by name, it's a command.** "Always debug systematically" → skill. "Open a PR the way we like" → command (or a skill if there's real procedure to enforce, like `ship-pr`).
+Keep `SKILL.md` short (under ~500 lines). Push long detail into sibling files and link to them by path — Claude reads them only when needed.
 
 ---
 
-## What is a Subagent?
+## Frontmatter reference
 
-A subagent is a **delegated context window**. The main session (the orchestrator) spawns it with a task; it works in isolation with its own tools and its own context, and returns only a summary. It does not share the main conversation's history and cannot pollute it.
+Only `description` is really required; everything else tunes behavior.
 
-**Use a subagent when:** the work would flood the main context (broad codebase exploration, running a test suite, deep research), or when you want parallelism. Define reusable ones in `.claude/agents/` — see [Creating Agents by Repo](creating-agents.md). Scale them up into [agent teams or workflows](capabilities.md#subagents-vs-agent-teams-vs-workflows) when one isn't enough.
+| Field | What it does |
+|-------|--------------|
+| `name` | Slash name (`/name`). Lowercase, hyphens. Defaults to the folder name. |
+| `description` | What the skill does **and when to use it**. This is the matcher — write trigger phrases into it. |
+| `when_to_use` | Extra matching hints, kept separate from the description. |
+| `argument-hint` | Autocomplete hint, e.g. `[pr-number] [--draft]`. |
+| `arguments` | Named arguments, referenced in the body as `$name`. |
+| `disable-model-invocation` | `true` = only runs when *you* type `/name`. Use for side-effectful actions (deploy, send, delete). |
+| `user-invocable` | `false` = hidden from the `/` menu; Claude-only background knowledge. |
+| `allowed-tools` | Tools pre-approved while the skill runs, e.g. `Bash(git *) Read Grep`. |
+| `disallowed-tools` | Tools blocked while the skill runs. |
+| `model` | Model to run under (`haiku`, `sonnet`, `opus`, `fable`, or a full ID). |
+| `effort` | Reasoning effort: `low` … `max`. |
+| `context: fork` | Run in an isolated subagent context; only the result returns to the main conversation. |
+| `agent` | With `context: fork`, which subagent type to run as (e.g. `Explore`). |
+| `background` | Run the forked skill in the background. |
+| `hooks` | Hooks active only while the skill runs. |
+| `paths` | Glob(s) — skill is only offered when working on matching files. |
+| `shell` | `bash` or `powershell` for `!` dynamic-context blocks. |
 
-A subagent isn't an alternative to a skill or command — it's *where* they run. A subagent can itself invoke skills.
-
----
-
-## What is an MCP?
-
-An MCP (Model Context Protocol) server exposes a **set of tools** to Claude over a standard protocol — a database query tool, a Figma reader, a GitHub client, a project-context server. Claude calls them like built-in tools.
-
-**Use an MCP when:** Claude needs to *reach an external system or authoritative data* that isn't in the repo — live library docs, design files, an issue tracker, internal metadata. MCP is about *capability and reach*, not process. Full treatment in [Setup → MCP Servers](setup.md#mcp-servers) and [Creating Your Own MCP](creating-mcp.md).
-
----
-
-## Side-by-side
-
-| | Skill | Command | Subagent | MCP |
-|--|-------|---------|----------|-----|
-| **Triggered by** | Claude (auto) or user | User only | Orchestrator | Claude (calls a tool) |
-| **Answers** | *How* to do it well | *Start* this action | *Where* to do it | *What* it can reach |
-| **Lives in** | `.claude/skills/` or plugin | `.claude/commands/` or plugin | `.claude/agents/` or built-in | external process + config |
-| **Changes** | Behavior/process | Invocation convenience | Context isolation | Tool surface |
-| **Costs** | Context when loaded | ~Nothing until typed | A separate context window | Tool-def tokens (deferred via ToolSearch) |
+> Full, current list: [Skills docs](https://code.claude.com/docs/en/skills).
 
 ---
 
-## Decision guide
+## Arguments and dynamic context
 
-```
-Need Claude to reach an external system / live data?      → MCP
-Want a recurring kind of work done the RIGHT way?         → Skill
-Want a shortcut to fire a known prompt on demand?         → Command
-Want to isolate or parallelize a chunk of work?           → Subagent
+Whatever you type after `/name` is available in the body:
+
+| Placeholder | Value |
+|-------------|-------|
+| `$ARGUMENTS` | Everything after the skill name |
+| `$0`, `$1`, … / `$ARGUMENTS[N]` | Positional arguments (0-based) |
+| `$name` | A named argument declared in `arguments:` |
+| `${CLAUDE_SKILL_DIR}` | Absolute path of the skill folder — use it to call bundled scripts |
+| `${CLAUDE_PROJECT_DIR}` | Project root |
+| `${CLAUDE_SESSION_ID}` | Current session ID |
+
+**Dynamic context** runs a shell command *before* the skill reaches Claude and inlines the output, so the skill starts with live data instead of spending a tool call:
+
+```markdown
+## Current state
+- Branch: !`git branch --show-current`
+- Staged files: !`git diff --staged --name-only`
 ```
 
-They compose. A typical heavy task: you type a **command** that kicks off a **skill**, which dispatches **subagents** to explore, and those subagents call an **MCP** for live docs. See [Prompting → Combined: Agent + Skill + MCP](prompting.md).
+---
+
+## Who invokes it: model, user, or both
+
+This is the knob that replaced the old skill-vs-command decision.
+
+| Setting | `/name` works? | Claude auto-loads? | Use for |
+|---------|----------------|--------------------|---------|
+| *(default)* | Yes | Yes | Process and discipline: TDD, debugging, review, planning |
+| `disable-model-invocation: true` | Yes | No | Explicit actions with side effects: deploy, release, send a message |
+| `user-invocable: false` | No | Yes | Background knowledge: domain rules, API conventions |
+
+Heuristic: **if it should happen automatically when the situation arises, leave the default. If it should happen only when you ask by name, set `disable-model-invocation: true`.**
 
 ---
 
-## When NOT to use each
+## Where skills live
 
-- **Don't make a skill** for a one-off, or for something with no "right way" to encode — that's just a prompt. Skills you never auto-trigger are dead weight in the matcher.
-- **Don't make a command** for something you want to happen automatically — a command that only helps if you remember to type it will be forgotten. Make it a skill (or a [hook](setup.md#hooks)) instead.
-- **Don't spawn a subagent** for trivial work — the round-trip and the summarization lose fidelity and cost latency. Do small lookups inline.
-- **Don't build an MCP** for data that already lives in the repo and is cheap to read, or for a one-time fetch — a `WebFetch` or a file read is simpler. Build an MCP when the access is *recurring* and *authoritative*.
-- **Don't encode a hard rule as any of these** if it must hold *every single time* — the model can skip instructions. Deterministic rules belong in a [hook](setup.md#hooks). See [Memory & Rules](memory-and-rules.md).
+| Location | Scope |
+|----------|-------|
+| Managed (enterprise) | Everyone in the org |
+| `~/.claude/skills/<name>/SKILL.md` | You, in every project |
+| `.claude/skills/<name>/SKILL.md` | Everyone who clones the repo (commit it) |
+| `<subdir>/.claude/skills/` | Picked up when working inside that subdirectory (monorepo packages) |
+| Plugin `skills/` folder | Whoever installs the plugin; namespaced as `/plugin:skill` |
+
+When names collide: enterprise > personal > project. Plugin skills never collide because they're namespaced (`/superpowers:brainstorming`).
+
+**Installing skills from others:**
+
+```bash
+# As a plugin (versioned, updatable, can bundle MCP servers and hooks)
+claude plugin install superpowers@claude-plugins-official
+
+# Loose skills from a GitHub repo, via the skills CLI
+npx skills@latest add mattpocock/skills
+```
+
+---
+
+## Example: a `/ship-pr` skill
+
+`.claude/skills/ship-pr/SKILL.md`:
+
+```markdown
+---
+name: ship-pr
+description: Commit the current work as atomic commits and open a pull request using the repo template. Use when the user says "ship it", "open a PR", or "commit and PR".
+argument-hint: "[short summary]"
+disable-model-invocation: true
+allowed-tools: Bash(git *) Bash(gh pr *) Read
+---
+
+# Ship a PR
+
+## Context
+- Branch: !`git branch --show-current`
+- Status: !`git status --short`
+
+## Steps
+1. If on `main`, create `feature/<slug>` from the summary: $ARGUMENTS
+2. Group the changes into atomic commits — one logical change each.
+   Subject: `<type>: <imperative summary>` ≤ 50 chars. No co-author trailer.
+3. Push and open the PR with `gh pr create`, filling `.github/PULL_REQUEST_TEMPLATE.md`.
+4. Report the PR URL. Do not merge.
+```
+
+Usage:
+
+```
+/ship-pr fix rate-limit race in token bucket
+```
+
+---
+
+## Writing good skills
+
+- **The description is the trigger.** "Helps with PRs" never matches. "Commit and open a PR… Use when the user says 'ship it'" does.
+- **Encode judgment, not just steps.** The value is the gotchas: "if tests fail, stop and report — never skip them."
+- **Progressive disclosure.** Short `SKILL.md`; heavy reference in sibling files; deterministic work in `scripts/` (a script's *output* enters context, its code doesn't).
+- **Mark side effects.** Anything that pushes, deploys, or messages people gets `disable-model-invocation: true`.
+- **Fork the noisy ones.** A skill that reads 40 files to produce a summary should use `context: fork`.
+- **Test it.** The `skill-creator` plugin (`claude plugin install skill-creator@claude-plugins-official`) scaffolds skills and runs evals against them; `superpowers:writing-skills` covers the same ground TDD-style.
+- **Don't make a skill** for a one-off or anything with no "right way" — that's just a prompt.
+
+---
+
+## Skills vs subagents, MCP, and hooks
+
+Skills change *how* Claude works. The other extension points answer different questions:
+
+| | Skill | Subagent | MCP server | Hook |
+|--|-------|----------|------------|------|
+| **Answers** | *How* to do it well | *Where* to do it (separate context) | *What* Claude can reach | *What must always happen* |
+| **Triggered by** | Claude or `/name` | Claude / orchestrator | Claude calls a tool | The harness, on an event |
+| **Lives in** | `.claude/skills/` or plugin | `.claude/agents/` or plugin | `.mcp.json`, `~/.claude.json`, or plugin | `settings.json` or plugin |
+| **Deterministic?** | No — model follows it | No | Tool is; calling it isn't | **Yes** |
+
+- **Subagent** — a delegated context window for work that would flood the main conversation. A subagent can preload skills (`skills:` in its frontmatter), and a skill can run *as* a subagent (`context: fork`). See [Creating Agents](creating-agents.md).
+- **MCP** — tools for external systems and authoritative data. See [Setup → MCP](setup.md#mcp-servers) and [Creating Your Own MCP](creating-mcp.md).
+- **Hook** — a rule that must hold every single time. A skill can be skipped; a hook can't. See [Memory & Rules](memory-and-rules.md).
+
+They compose: you type `/superpowers:brainstorming`, the skill dispatches `Explore` subagents, those call Context7 over MCP, and a `PreToolUse` hook lints every edit.
+
+---
+
+## Migrating old commands
+
+A `.claude/commands/deploy.md` keeps working, but convert it when you touch it:
+
+```bash
+mkdir -p .claude/skills/deploy
+git mv .claude/commands/deploy.md .claude/skills/deploy/SKILL.md
+```
+
+Then add a `description` that says when to use it, and `disable-model-invocation: true` if it should still fire only on `/deploy`. The body, `$ARGUMENTS`, and `` !`cmd` `` blocks carry over unchanged. If a skill and a command share a name, the skill wins.

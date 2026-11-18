@@ -1,6 +1,6 @@
 # Creating Agents by Repo
 
-An agent in this workflow is a specialized Claude invocation configured with a specific role, set of tools, and scope of authority. Rather than using a generic Claude session for every task, you create a purpose-built agent for each repository or domain. (For where agents sit relative to skills, commands, and MCP, see [Skills vs Commands](skills-vs-commands.md#what-is-a-subagent).)
+An agent in this workflow is a specialized Claude invocation configured with a specific role, set of tools, and scope of authority. Rather than using a generic Claude session for every task, you create a purpose-built agent for each repository or domain. (For where agents sit relative to skills, MCP, and hooks, see [Skills → Skills vs subagents, MCP, and hooks](skills.md#skills-vs-subagents-mcp-and-hooks).)
 
 Agents are defined as Markdown files with YAML frontmatter stored in `.claude/agents/`. Committing that directory makes the agents available to everyone who clones the repository — no manual registration required.
 
@@ -12,15 +12,13 @@ Agents are defined as Markdown files with YAML frontmatter stored in `.claude/ag
 
 ## How to Create an Agent
 
-The fastest way is the `/agents` command inside a Claude Code session:
+The fastest way is to ask Claude inside a session — it writes the file for you:
 
 ```
-> /agents
+> Create a project subagent in .claude/agents/ that reviews SQL migrations for locking issues. Read-only tools, sonnet.
 ```
 
-This opens an interactive interface where you name the agent, describe what it does, select which tools it can use, and pick a model. Claude Code writes the resulting file to `.claude/agents/<name>.md`.
-
-You can also create the file directly. The structure:
+Or create the file directly. Project agents live in `.claude/agents/<name>.md` (commit them); personal ones in `~/.claude/agents/`; plugins can ship them too. `/agents` lists what's loaded. The structure:
 
 ```markdown
 ---
@@ -44,7 +42,24 @@ to do its job correctly — things not obvious from reading the code>
 <Files, directories, or systems that are off-limits>
 ```
 
-The frontmatter controls dispatch and execution. The `description` field is what the orchestrator reads when deciding which subagent to invoke — write it as a capability statement, not a title. The body is the agent's standing instructions, read at the start of every invocation.
+The frontmatter controls dispatch and execution. The `description` field is what the orchestrator reads when deciding which subagent to invoke — write it as a capability statement with trigger phrases ("Use when…"), not a title. The body is the agent's system prompt, read at the start of every invocation.
+
+Frontmatter fields worth knowing:
+
+| Field | Purpose |
+|-------|---------|
+| `tools` / `disallowedTools` | Allow-list or deny-list of tools (omit `tools` to inherit all) |
+| `model` | `haiku`, `sonnet`, `opus`, `fable`, a full ID, or `inherit` (default) |
+| `effort` | Reasoning depth: `low` … `max` |
+| `permissionMode` | e.g. `plan` for a read-only planner, `acceptEdits` for an implementer |
+| `skills` | Skills preloaded into the agent's context at start |
+| `mcpServers` | MCP servers scoped to this agent only (kept out of the main context) |
+| `hooks` | Hooks active only while this agent runs |
+| `memory` | Persistent per-agent memory: `user`, `project`, or `local` |
+| `isolation: worktree` | Run in its own git worktree |
+| `background` | Always run in the background |
+| `maxTurns` | Hard cap on agent turns |
+| `color` | Color in the UI |
 
 ---
 
@@ -60,6 +75,8 @@ tools: Read, Write, Edit, Bash, Grep, Glob
 model: sonnet
 mcpServers:
   - context7
+skills:
+  - superpowers:test-driven-development
 ---
 
 ## Role
@@ -105,7 +122,7 @@ With this file committed, any Claude Code session in the repository can dispatch
 
 A few frontmatter fields tune *how* the agent runs:
 
-The `model` field sets the model; `effort` controls reasoning depth independently. `effort: max` on Opus enables extended thinking:
+The `model` field sets the model; `effort` controls reasoning depth independently:
 
 ```yaml
 ---

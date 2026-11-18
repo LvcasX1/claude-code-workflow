@@ -88,11 +88,11 @@ Claude gets a scoped subgraph with file and line citations, then reads only the 
 
 Skills are the core mechanism that makes this workflow structured rather than ad-hoc. When Superpowers is installed, Claude checks at the start of every task whether a skill applies. If one does, it loads the skill's instructions and follows them before taking any other action.
 
-The most visible example is plan mode. When a task requires implementation — writing code, creating files, making changes — Claude enters plan mode before touching anything. It explores the codebase, asks clarifying questions one at a time, proposes approaches, and presents a full plan for approval. Only after the user approves does Claude begin implementation.
+The most visible example is planning. When a task requires implementation — writing code, creating files, making changes — Claude plans before touching anything (toggle plan mode yourself with `Shift+Tab`, or let `superpowers:brainstorming` drive it). It explores the codebase, asks clarifying questions one at a time, proposes approaches, and presents a full plan for approval. Only after the user approves does Claude begin implementation.
 
 This structure prevents the most common failure mode of AI-assisted development: Claude doing a lot of work in the wrong direction before the developer notices.
 
-> Planning is a deep topic in this workflow. For the difference between native plan mode and the Superpowers planning pipeline — and where a grilling step fits — see [Planning: Plan Mode vs Superpowers](planning.md). For what a skill actually is versus a command, see [Skills vs Commands](skills-vs-commands.md).
+> Planning is a deep topic in this workflow. For the difference between native plan mode and the Superpowers planning pipeline — and where a grilling step fits — see [Planning: Plan Mode vs Superpowers](planning.md). For what a skill is and how to write your own, see [Skills](skills.md).
 
 ---
 
@@ -117,7 +117,7 @@ flowchart TD
     S --> I[Implementation]
 ```
 
-Up to 10 subagents run simultaneously in a single session. Each operates in its own context window — exploration results and intermediate output never pollute the main conversation. The orchestrator receives only the final summary from each subagent.
+Many subagents can run simultaneously in a single session (around 10 is a practical ceiling before a [workflow](capabilities.md#dynamic-workflows) is the better tool), in the foreground or the background. Each operates in its own context window — exploration results and intermediate output never pollute the main conversation. The orchestrator receives only the final summary from each subagent.
 
 The `superpowers:dispatching-parallel-agents` skill governs when subagents are dispatched. It prevents unnecessary parallelism (which wastes tokens) and enforces sequential execution when agents share state or file dependencies.
 
@@ -197,6 +197,8 @@ Built-in subagents follow this allocation:
 | General-purpose | Inherits | Multi-step tasks requiring exploration and modification |
 | Claude Code Guide | Haiku | Feature questions — simple lookups |
 | statusline-setup | Sonnet | Lightweight configuration with reliable instruction following |
+
+Set `CLAUDE_CODE_SUBAGENT_MODEL` to an alias (`haiku`, `sonnet`) rather than a dated ID so it tracks new releases.
 
 **File reads and directory listings run on Haiku.** The Explore agent handles these with read-only tools and minimal context. **MCP tool calls are inherited by all subagents** by default — you can scope a specific MCP to a single subagent to keep its tool descriptions out of the main context window entirely.
 

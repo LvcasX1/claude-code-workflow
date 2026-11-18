@@ -60,7 +60,7 @@ For a Go service:
 /superpowers:test-driven-development implement a circuit breaker for the downstream payment client
 ```
 
-Skill invocation is project-agnostic. The skill sets the process; the codebase and `CLAUDE.md` provide the context. (You often don't need to name the skill at all — Superpowers auto-activates the relevant one. Naming it forces the choice. See [Skills vs Commands](skills-vs-commands.md).)
+Skill invocation is project-agnostic. The skill sets the process; the codebase and `CLAUDE.md` provide the context. (You often don't need to name the skill at all — Superpowers auto-activates the relevant one. Naming it forces the choice. See [Skills](skills.md).)
 
 ---
 

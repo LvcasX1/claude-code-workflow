@@ -1,6 +1,6 @@
-# Claude Code Capabilities (June 2026)
+# Claude Code Capabilities (November 2026)
 
-A snapshot of what Claude Code can do as of **June 17, 2026**. The CLI has moved well past "chat that can edit files." The defining shift of 2026 is **orchestration**: a single session can now plan work as code, fan out hundreds of subagents, run unattended on a schedule, and resume long jobs after interruption.
+A snapshot of what Claude Code can do as of **November 2026** (CLI v2.1.3xx). The CLI has moved well past "chat that can edit files." The defining shift of 2026 is **orchestration**: a single session can now plan work as code, fan out hundreds of subagents, run unattended on a schedule, and resume long jobs after interruption.
 
 This document is the capability map. For the mechanics underneath it, read [Under the Hood — The Agent Loop](under-the-hood.md). For how the pieces fit a daily workflow, read [The Workflow](workflow.md).
 
@@ -11,7 +11,7 @@ This document is the capability map. For the mechanics underneath it, read [Unde
 - [Scheduled and background agents](#scheduled-and-background-agents)
 - [ToolSearch and deferred tools](#toolsearch-and-deferred-tools)
 - [Plan mode](#plan-mode)
-- [Skills, commands, and memory](#skills-commands-and-memory)
+- [Skills, plugins, and memory](#skills-plugins-and-memory)
 - [Worktree isolation](#worktree-isolation)
 - [Capability cheat sheet](#capability-cheat-sheet)
 
@@ -19,14 +19,16 @@ This document is the capability map. For the mechanics underneath it, read [Unde
 
 ## The model lineup
 
-| Model | Model ID | Role |
-|-------|----------|------|
-| Fable 5 | `claude-fable-5` | Newest frontier model |
-| Opus 4.8 | `claude-opus-4-8` | Highest-capability coding/agentic model; `[1m]` variant gives a 1M-token context window |
-| Sonnet 4.6 | `claude-sonnet-4-6` | Balanced default for everyday coding |
-| Haiku 4.5 | `claude-haiku-4-5-20251001` | Fast, cheap — file search, simple lookups, high-throughput subagents |
+| Model | Alias | Model ID | Role |
+|-------|-------|----------|------|
+| Fable 5.2 | `fable` | `claude-fable-5-2` | Newest frontier model — hardest reasoning and long-horizon agentic work |
+| Opus 5.5 | `opus` / `best` | `claude-opus-5-5` | Highest-capability coding/agentic workhorse; `opus[1m]` gives a 1M-token context window |
+| Sonnet 5.5 | `sonnet` | `claude-sonnet-5-5` | Balanced default for everyday implementation; `sonnet[1m]` available |
+| Haiku 5.5 | `haiku` | `claude-haiku-5-5` | Fast, cheap — file search, simple lookups, high-throughput subagents |
 
-"Fast mode" (`/fast`) runs Opus with faster output — it does **not** silently downgrade to a smaller model. Available on Opus 4.8/4.7/4.6.
+Use **aliases** in settings and agent frontmatter (`model: sonnet`) rather than pinned IDs — they follow new releases automatically. `opusplan` uses Opus in plan mode and Sonnet for execution. Switch mid-session with `/model`; set reasoning depth with `/effort` (`low` … `max`).
+
+**Fast mode** (`/fast`) runs the *same* model at up to ~2.5× output speed for a higher per-token price — it never downgrades to a smaller model. Supported on Fable 5.2 and Opus 5.5 (not on Bedrock or Foundry).
 
 Pick the model per task, not per session: a cheap Haiku subagent for read-only exploration, an Opus orchestrator for reasoning, Sonnet for the bulk of implementation. See [model selection per task](workflow.md#model-selection-per-task).
 
@@ -97,11 +99,11 @@ Rule of thumb: **subagents** to keep noise out of the main context, **agent team
 
 Two commands that turn a one-shot prompt into something self-terminating or recurring:
 
-- **`/goal`** defines *when the work is done* — a completion condition Claude must satisfy before it stops. It converts "try this" into "keep going until this is true."
+- **`/goal <condition>`** defines *when the work is done*. After each turn a separate evaluator model checks the condition; Claude keeps working until it's met. It converts "try this" into "keep going until this is true." `/goal clear` stops it.
 - **`/loop`** repeats a task on an interval or until a condition is met. Useful for recurring reviews, monitoring, polling external state, or verification passes. Omit the interval and Claude self-paces the iterations.
 
 ```
-/loop 5m /review                 # run /review every 5 minutes
+/loop 5m /code-review            # run /code-review every 5 minutes
 /loop check the deploy until it goes green
 /goal all tests pass and the diff is under 200 lines
 ```
@@ -115,7 +117,8 @@ Two commands that turn a one-shot prompt into something self-terminating or recu
 Claude Code can now run **unattended**:
 
 - **Background tasks.** Long shell commands and even whole subagents can run detached; you're notified when they finish and re-invoked automatically, so there's no need to poll.
-- **Scheduled cloud agents (routines).** Via the `/schedule` skill, register an agent to run on a cron schedule in the cloud — nightly dependency-bump checks, a morning PR-triage pass, a weekly security sweep — or a one-time future run ("run this once at 3pm"). These execute without your session open.
+- **Background sessions.** `claude --bg "<task>"` starts a whole session detached; `claude agents` lists them, `claude attach <id>` jumps in.
+- **Scheduled cloud agents (routines).** Via `/schedule` (alias `/routines`), register an agent to run on a cron schedule in the cloud — nightly dependency-bump checks, a morning PR-triage pass, a weekly security sweep — or a one-time future run ("run this once at 3pm"). These execute without your session open.
 
 ```
 /schedule every weekday at 9am, triage new issues and label them
@@ -142,13 +145,11 @@ This is distinct from Superpowers' planning skills, which add spec-writing, stru
 
 ---
 
-## Skills, commands, and memory
+## Skills, plugins, and memory
 
-- **Skills** are model-invoked (or user-invoked) capability packages — instructions plus optional bundled scripts and references — that Claude loads when relevant. They encode *how* to do something well.
-- **Commands** (`/name`) are user-triggered prompt templates — shortcuts you type to kick off a known action.
-- **Memory** is a persistent, file-based store of facts about you, your preferences, and the project that carries across sessions.
-
-These three are easy to conflate. [Skills vs Commands](skills-vs-commands.md) draws the lines and gives a decision guide; [Memory & Rules](memory-and-rules.md) covers how to encode standing rules (and why some rules belong in a hook instead).
+- **Skills** are capability packages — a `SKILL.md` plus optional scripts and references — that Claude loads when relevant or that you invoke as `/name`. They encode *how* to do something well. **Custom slash commands have been merged into skills**: a skill *is* the slash command now (`disable-model-invocation: true` makes it user-only). See [Skills](skills.md).
+- **Plugins** bundle skills, subagents, hooks, and MCP servers into one installable, versioned unit, distributed through marketplaces. See [Setup → Plugins](setup.md#plugins).
+- **Memory** is `CLAUDE.md` (instructions you write) plus **auto memory** (notes Claude writes itself under `~/.claude/projects/<project>/memory/`), carried across sessions. See [Memory & Rules](memory-and-rules.md), which also covers why some rules belong in a hook instead.
 
 ---
 
@@ -167,12 +168,14 @@ Subagents and tasks can run in their own **git worktree** — an isolated checko
 | Run a huge parallel job with built-in verification | Dynamic workflow |
 | Keep going until a condition is true | `/goal` |
 | Repeat a task on an interval this session | `/loop` |
+| Run a whole session detached | `claude --bg` |
 | Run a task on a schedule with no session open | `/schedule` (routines) |
 | Plan safely without edits, then approve | Plan mode |
 | Enforce a structured process (TDD, review) | Skills |
-| Type a shortcut for a known action | Command |
+| Type a shortcut for a known action | Skill with `disable-model-invocation: true` |
+| Install a bundle of skills/agents/MCP at once | Plugin |
 | Carry facts across sessions | Memory |
 | Connect many MCP servers cheaply | ToolSearch / deferred tools |
 | Edit files in parallel without collisions | Worktree isolation |
 
-> Sources: [Introducing dynamic workflows in Claude Code](https://claude.com/blog/introducing-dynamic-workflows-in-claude-code) · [Claude Code workflows docs](https://code.claude.com/docs/en/workflows) · [InfoQ: Dynamic Workflows for Parallel Agent Coordination](https://www.infoq.com/news/2026/06/dynamic-workflows-claude-code/)
+> Sources: [Introducing dynamic workflows in Claude Code](https://claude.com/blog/introducing-dynamic-workflows-in-claude-code) · [Claude Code workflows docs](https://code.claude.com/docs/en/workflows) · [Model config](https://code.claude.com/docs/en/model-config) · [/goal](https://code.claude.com/docs/en/goal) · [InfoQ: Dynamic Workflows for Parallel Agent Coordination](https://www.infoq.com/news/2026/06/dynamic-workflows-claude-code/)

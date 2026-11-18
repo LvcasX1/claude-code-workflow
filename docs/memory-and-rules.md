@@ -15,9 +15,21 @@ How to make a rule *stick* — like "every commit must be atomic, short, and hav
 
 | Where | Scope | Reliability | Good for |
 |-------|-------|-------------|----------|
-| **`CLAUDE.md`** | One repo, every session | High (always in context) but model *follows*, can lapse | Project conventions, do-not-touch, stack facts |
-| **Memory** | All repos, recalled when relevant | Medium (recalled, not always present) | Personal preferences, how *you* like to work |
-| **Hook** | Wherever configured | Deterministic — the harness runs it, not the model | Hard rules that must hold *every single time* |
+| **`CLAUDE.md`** | One repo (or all, from `~/.claude/CLAUDE.md`), every session | High (always in context) but model *follows*, can lapse | Project conventions, do-not-touch, stack facts |
+| **Auto memory** | One project, written by Claude | Medium (index loaded each session, details recalled) | Learned preferences, corrections, project facts |
+| **Hook / setting** | Wherever configured | Deterministic — the harness runs it, not the model | Hard rules that must hold *every single time* |
+
+### Where `CLAUDE.md` files live
+
+| File | Scope |
+|------|-------|
+| `~/.claude/CLAUDE.md` | You, every project |
+| `./CLAUDE.md` or `./.claude/CLAUDE.md` | The repo — commit it |
+| `./CLAUDE.local.md` | The repo, just you — gitignore it |
+| `.claude/rules/*.md` | Modular rules; add `paths:` frontmatter (e.g. `paths: ["src/api/**"]`) to load a rule only when working on matching files |
+| `AGENTS.md` | Also read, so one file can serve several agent tools |
+
+Files are discovered walking up from the working directory, and a `CLAUDE.md` can pull in others with `@path/to/file.md` imports. Edit them in-session with `/memory`.
 
 The crucial distinction: **`CLAUDE.md` and memory are instructions Claude reads and usually obeys. A hook is enforced by the harness, so it cannot be skipped.** If a rule is a strong preference, an instruction is enough. If it must be guaranteed, you need a hook.
 
@@ -25,7 +37,7 @@ The crucial distinction: **`CLAUDE.md` and memory are instructions Claude reads 
 
 ## How to write a memory rule
 
-Memory is a persistent, file-based store. The simplest way to add a rule is to just tell Claude in plain language:
+**Auto memory** is a persistent, file-based store Claude maintains itself under `~/.claude/projects/<project>/memory/`. It saves corrections and preferences as it learns them; the index (`MEMORY.md`, first ~200 lines) loads every session. Turn it off with `"autoMemoryEnabled": false` in settings. The simplest way to add a rule is to tell Claude in plain language:
 
 ```
 Remember: all commits must be atomic, short and concise, no co-authoring line.
@@ -64,7 +76,7 @@ Key points about memory entries:
 
 ## Worked example: atomic commits, no co-authoring
 
-This exact rule is a good case study because it benefits from **all three** layers, depending on how strict you need to be.
+This exact rule is a good case study because it benefits from **all four** layers, depending on how strict you need to be.
 
 ### Layer 1 — `CLAUDE.md` (per-repo, recommended baseline)
 
@@ -81,21 +93,31 @@ Add to the repo's `CLAUDE.md` so it's in context every session:
 
 If you want this in *every* project without editing each `CLAUDE.md`, save it as the `feedback` memory shown above. It'll be recalled whenever you're committing.
 
-### Layer 3 — Hook (deterministic, can't be skipped)
+### Layer 3 — Setting (deterministic, native)
 
-If "no co-author line" must be *guaranteed*, enforce it outside the model with a git hook. A `commit-msg` hook that strips the trailer:
+The co-author trailer and PR footer are added by Claude Code itself, so switch them off at the source in `~/.claude/settings.json`:
+
+```json
+{ "attribution": { "commit": "", "pr": "", "sessionUrl": false } }
+```
+
+This is harness behavior, not an instruction — it holds every time.
+
+### Layer 4 — Git hook (deterministic, tool-agnostic)
+
+If "no AI co-author line" must be *guaranteed* no matter which tool or person writes the commit, enforce it in git. A `commit-msg` hook that strips the trailer:
 
 ```bash
-# .git/hooks/commit-msg  (or a tracked hooks dir via core.hooksPath)
 #!/usr/bin/env bash
-# Strip any co-author / tool-attribution trailers before the commit lands.
-sed -i.bak -E '/^Co-Authored-By:.*Claude/d; /^🤖 Generated with/d' "$1"
+# .git/hooks/commit-msg  (or a tracked hooks dir via core.hooksPath)
+# Strip AI co-author / tool-attribution trailers before the commit lands.
+sed -i.bak -E '/^Co-Authored-By:.*(Claude|anthropic\.com)/Id; /Generated with \[?Claude Code/d' "$1"
 rm -f "$1.bak"
 ```
 
-Make it executable (`chmod +x`). Now the trailer is removed regardless of what any tool writes — the rule holds even if an instruction is ever missed.
+Make it executable (`chmod +x`). [`setup.sh`](../setup.sh) installs layers 1–4 for you (layer 1 globally, layer 4 in the current repo).
 
-> The repo already documents this discipline in [Code Review & Git Flow](code-review-and-git.md), and the `ship-pr` skill is built to write *short, concise commits without co-authoring* by default — so the skill and the rule reinforce each other.
+> The repo documents this discipline in [Code Review & Git Flow](code-review-and-git.md); a [`/ship-pr` skill](skills.md#example-a-ship-pr-skill) can bake the same rules into your PR flow.
 
 ---
 
@@ -108,7 +130,8 @@ Examples that *must* be hooks, not memory:
 | Desired rule | Mechanism |
 |--------------|-----------|
 | "Run the linter before every file write" | `PreToolUse` hook on `Edit`/`Write` |
-| "Never let a commit keep a co-author trailer" | `commit-msg` git hook |
+| "Never add Claude's co-author trailer" | `attribution` setting |
+| "Never let *any* commit keep an AI co-author trailer" | `commit-msg` git hook |
 | "Block task completion until tests pass" | `TaskCompleted` hook |
 | "Notify me when a long task finishes" | `Stop` hook |
 
@@ -137,10 +160,10 @@ The `update-config` skill can set up hooks for you when you describe an automate
 ## Decision guide
 
 ```
-Rule must hold EVERY time, no exceptions?        → Hook (settings.json / git hook)
+Rule must hold EVERY time, no exceptions?        → Setting or hook (settings.json / git hook)
 Rule is a strong preference for THIS repo?       → CLAUDE.md
 Rule is how YOU like to work, everywhere?        → Memory (feedback type)
 One-off for this task only?                      → Just say it in the prompt
 ```
 
-For the atomic-commit example: put it in `CLAUDE.md` as the baseline, add it to memory if you want it everywhere, and add the `commit-msg` hook if the no-co-author rule must be airtight.
+For the atomic-commit example: put it in `CLAUDE.md` as the baseline, add it to `~/.claude/CLAUDE.md` or memory if you want it everywhere, set `attribution` to stop Claude adding the trailer, and add the `commit-msg` hook if the rule must be airtight across every tool.
