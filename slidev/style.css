@@ -1,0 +1,118 @@
+/* Tokyo Night (storm) palette to match the original terminal deck */
+:root {
+  --tn-bg: #24283b;
+  --tn-bg2: #1f2335;
+  --tn-fg: #c0caf5;
+  --tn-blue: #7aa2f7;
+  --tn-purple: #bb9af7;
+  --tn-cyan: #7dcfff;
+  --tn-green: #9ece6a;
+  --tn-yellow: #e0af68;
+  --tn-red: #f7768e;
+  --tn-comment: #565f89;
+}
+
+.slidev-layout {
+  background: var(--tn-bg);
+  color: var(--tn-fg);
+}
+
+.slidev-layout h1 {
+  color: var(--tn-blue);
+  font-weight: 700;
+}
+.slidev-layout h2 { color: var(--tn-cyan); }
+
+/* Cover slide */
+.slidev-layout.cover h1,
+.slidev-layout.intro h1 {
+  font-size: 3.4rem;
+  background: linear-gradient(90deg, var(--tn-blue), var(--tn-purple));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* Callout / highlighted-idea blockquotes */
+.slidev-layout blockquote {
+  background: var(--tn-bg2);
+  border-left: 4px solid var(--tn-yellow);
+  border-radius: 6px;
+  padding: 0.6em 1em;
+  color: var(--tn-fg);
+  font-style: normal;
+}
+.slidev-layout blockquote p { margin: 0; }
+
+/* Inline code chips */
+.slidev-layout :not(pre) > code {
+  color: var(--tn-green);
+  background: var(--tn-bg2);
+  border-radius: 4px;
+  padding: 0.1em 0.4em;
+}
+
+/* Tables */
+.slidev-layout table {
+  border-collapse: collapse;
+  font-size: 1.05em;
+}
+.slidev-layout th {
+  color: var(--tn-purple);
+  border-bottom: 2px solid var(--tn-comment);
+  text-align: left;
+  padding: 0.35em 0.9em;
+}
+.slidev-layout td {
+  border-bottom: 1px solid var(--tn-bg2);
+  padding: 0.35em 0.9em;
+}
+.slidev-layout strong { color: var(--tn-yellow); }
+
+/* Code block frame */
+.slidev-layout pre {
+  border-radius: 8px;
+  border: 1px solid var(--tn-bg2);
+}
+
+/* Hand-built flow diagram */
+.diagram .node {
+  background: var(--tn-bg2);
+  border: 1px solid var(--tn-blue);
+  color: var(--tn-fg);
+  border-radius: 8px;
+  padding: 0.2em 0.6em;
+  font-family: ui-monospace, 'JetBrains Mono', monospace;
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+.diagram .decision {
+  background: var(--tn-bg2);
+  border: 1px solid var(--tn-yellow);
+  color: var(--tn-yellow);
+  border-radius: 999px;
+  padding: 0.2em 0.9em;
+  font-family: ui-monospace, 'JetBrains Mono', monospace;
+  font-size: 0.82rem;
+}
+.diagram .arr { color: var(--tn-comment); font-size: 0.95rem; line-height: 1; }
+.diagram .lbl {
+  color: var(--tn-purple);
+  font-size: 0.72rem;
+  font-family: ui-monospace, 'JetBrains Mono', monospace;
+}
+.diagram .lbl.yes { color: var(--tn-green); }
+.diagram .lbl.no { color: var(--tn-red); }
+.diagram .lbl.loop { color: var(--tn-yellow); }
+.diagram .phase {
+  font-size: 0.64rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--tn-comment);
+}
+.diagram .branch {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+}
