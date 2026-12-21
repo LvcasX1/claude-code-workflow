@@ -33,21 +33,23 @@ layout: default
 
 # Agenda
 
-<div class="grid grid-cols-2 gap-x-12 gap-y-4 mt-10 text-xl">
+<div class="grid grid-cols-2 gap-x-12 gap-y-3 mt-8 text-xl">
 
 <div><strong class="text-yellow">01</strong> · What & Why <span class="opacity-60 text-base block">the shift to agentic dev</span></div>
+<div><strong class="text-yellow">05</strong> · Setup over Prompts <span class="opacity-60 text-base block">the late-2026 best practices</span></div>
 <div><strong class="text-yellow">02</strong> · The Agent Loop <span class="opacity-60 text-base block">how it really works</span></div>
+<div><strong class="text-yellow">06</strong> · Verify & Review <span class="opacity-60 text-base block">checks Claude has to pass</span></div>
 <div><strong class="text-yellow">03</strong> · The Tools <span class="opacity-60 text-base block">what it can touch</span></div>
-<div><strong class="text-yellow">04</strong> · Extending Claude <span class="opacity-60 text-base block">skills, agents, MCP, hooks</span></div>
-<div><strong class="text-yellow">05</strong> · Capabilities 2026 <span class="opacity-60 text-base block">workflows & scale</span></div>
-<div><strong class="text-yellow">06</strong> · This Repo <span class="opacity-60 text-base block">how to start today</span></div>
+<div><strong class="text-yellow">07</strong> · Capabilities 2026 <span class="opacity-60 text-base block">workflows, cloud & scale</span></div>
+<div><strong class="text-yellow">04</strong> · Extending Claude <span class="opacity-60 text-base block">skills, agents, MCP, hooks, mods</span></div>
+<div><strong class="text-yellow">08</strong> · This Repo <span class="opacity-60 text-base block">how to start today</span></div>
 
 </div>
 
 <!--
-**Di:** "La primera mitad es qué es y cómo funciona de verdad. La segunda es práctica: qué herramientas tiene, cómo se extiende, y cómo lo arrancan hoy mismo."
+**Di:** "La primera mitad es qué es y cómo funciona de verdad. La segunda es práctica: cómo se extiende, cómo se configura para que trabaje solo sin riesgo, cómo se verifica y revisa lo que hace, y cómo lo arrancan hoy mismo."
 
-**Clave:** rápido, 15 segundos. No leas las seis líneas.
+**Clave:** rápido, 20 segundos. No leas las ocho líneas.
 
 **Pasa a:** "Empecemos por lo único que importa de verdad: el cambio de mentalidad."
 -->
@@ -439,19 +441,20 @@ layout: default
 | **MCP** | External tools | Model |
 | **Hook** | A rule that always runs | Harness |
 | **Plugin** | All of the above, one install | — |
+| **Mod** | Code running *inside* Claude Code (panes, bands, commands, tool-call hooks) | Harness events |
 
-<div class="mt-8">
+<div class="mt-6">
 
-> 💡 Commands merged into skills. Compose: `/skill → subagent → MCP`
+> 💡 Commands merged into skills. Compose: `/skill → subagent → MCP`, hooks and mods watching.
 
 </div>
 
 <!--
 **Di:** "Formas de extenderlo. El truco para entenderlas es preguntar: ¿quién la invoca?"
 
-"Una **skill** es conocimiento de proceso: el modelo la activa solo cuando aplica, o tú la disparas con `/nombre`. Ojo: los comandos personalizados ya no existen como algo aparte — se fusionaron con las skills. Una skill ES el atajo. Un **subagente** es contexto aislado, para no ensuciar el principal. **MCP** conecta sistemas externos. Un **hook** lo ejecuta el runtime, no el modelo. Y un **plugin** empaqueta todo eso en una sola instalación."
+"Una **skill** es conocimiento de proceso: el modelo la activa solo cuando aplica, o tú la disparas con `/nombre`. Ojo: los comandos personalizados ya no existen como algo aparte — se fusionaron con las skills. Una skill ES el atajo. Un **subagente** es contexto aislado, para no ensuciar el principal. **MCP** conecta sistemas externos. Un **hook** lo ejecuta el runtime, no el modelo. Un **plugin** empaqueta todo eso en una sola instalación. Y lo nuevo: un **mod**, código que corre dentro del propio Claude Code — lo vemos en dos slides."
 
-**Clave:** "No son alternativas — se componen. Tú disparas una skill, que delega en un subagente, que llega a un MCP — y los hooks vigilan todo."
+**Clave:** "No son alternativas — se componen. Tú disparas una skill, que delega en un subagente, que llega a un MCP — y los hooks y los mods vigilan todo."
 
 **Pasa a:** "¿Y cómo le pones reglas y límites? Con archivos."
 -->
@@ -461,65 +464,464 @@ layout: default
 # Rules & guardrails, as files
 
 ```markdown
-# CLAUDE.md  — loaded every session
-- Run `cargo test` before every commit
-- Never touch `migrations/` without asking
+# CLAUDE.md  — loaded every session, kept lean
+- Test: `cargo test`
+- Use the auth helper in API routes, because it refreshes expired tokens
+- Don't edit `migrations/`: the DBA team owns them
 ```
 
 ```json
-// .claude/settings.json — block dangerous git
-{ "hooks": { "PreToolUse": [{ "matcher": "Bash",
-    "hooks": [{ "type": "command", "command": "block-git-push.sh" }] }] },
+// .claude/settings.json — what must never happen
+{ "permissions": { "deny": [
+    "Read(/.env)", "Bash(git * --hard*)", "Bash(gh pr merge *)" ] },
   "attribution": { "commit": "", "pr": "" } }
 ```
 
-> 💡 Memory tells it *what*. Hooks **enforce** it — every time.
+> 💡 Memory tells it *what*. Deny rules and hooks **enforce** it — every time.
 
 <!--
-**Di:** "Le pones reglas en dos niveles. Arriba, CLAUDE.md: es memoria. Preferencias y convenciones que lee en cada sesión — pero es una guía, puede no cumplirla siempre."
+**Di:** "Le pones reglas en dos niveles. Arriba, CLAUDE.md: es memoria, la lee en cada sesión. Fíjense qué poco tiene: el comando de tests y reglas con su porqué. 'Usa el helper de auth, porque refresca los tokens vencidos.' El porqué es lo que le deja aplicar criterio."
 
-"Abajo, los hooks: son determinísticos. Los corre el runtime, no el modelo. Un hook PreToolUse bloquea de verdad un `git push` peligroso antes de que pase."
+"Pero es una guía: el modelo puede no cumplirla siempre. Abajo, `permissions.deny`: lo aplica el runtime, no el modelo. No lee el `.env`, no hace `reset --hard`, no mergea un PR. Punto."
 
-**Clave (la frase):** "La memoria dice QUÉ. Los hooks OBLIGAN."
+**Clave (la frase):** "La memoria dice QUÉ. Las deny rules y los hooks OBLIGAN."
 
 **Bonus:** "Y fíjense en `attribution`: es un setting nativo — apaga el 'Co-Authored-By: Claude' en commits y el pie en los PRs. Tampoco depende del modelo."
 
-**Para equipos:** "Esto es clave si tienen reglas estrictas que no son negociables."
+**Pasa a:** "Y hay una pieza más nueva, que no extiende al agente sino a la herramienta misma: los mods."
+-->
 
-**Pasa a:** "Lo cual nos lleva a la pregunta de confianza: ¿cuánta autonomía le doy?"
+---
+
+# Mods: change Claude Code itself
+
+<div class="grid grid-cols-2 gap-6 mt-2 text-base">
+<div>
+
+A **plugin whose code runs inside** Claude Code
+- Hooks events: `tool.call` · `ui.render` · `command.run`
+- Draws panes, bands, buttons, spinner text
+- Adds commands and tools
+- Can **approve or deny** tool calls
+
+```text
+> Make a mod: a pane that shows
+  this branch's CI status
+#   ↳ plugin-authoring skill
+```
+
+</div>
+<div>
+
+```bash
+my-mod/
+├── .claude-plugin/plugin.json
+└── hooks/
+    ├── hooks.json  # {"modules": ["./register.js"]}
+    └── register.js # exports register(on, options)
+
+claude --plugin-dir ./my-mod    # try it
+/reload-plugins                 # after an edit
+claude plugin validate ./my-mod
+/plugin install name@marketplace
+```
+
+</div>
+</div>
+
+<div class="mt-3 text-base">
+
+> Not sandboxed: mods run **as you**. Without the `cc-plugin-sec-default` guard, a mod can approve calls a deny rule blocked.
+
+</div>
+
+<!--
+**Di:** "Un mod es un plugin cuyo código corre dentro de Claude Code. Las skills le dicen al modelo cómo hacer algo, MCP le da herramientas, los hooks de settings corren comandos de shell. Ninguno toca la interfaz. Un mod sí: se engancha a eventos como `tool.call` o `ui.render`, dibuja paneles, bandas, botones, agrega comandos, y puede aprobar o negar llamadas a herramientas."
+
+"¿Cómo se hace uno? Se lo piden. La skill `plugin-authoring` lo escribe, lo carga e itera con ustedes. A la derecha, la anatomía: un `plugin.json`, un `hooks.json` que apunta al módulo, y `register.js`. Se prueba con `--plugin-dir`, se recarga con `/reload-plugins`, y se instala como cualquier plugin."
+
+**Clave (advertencia):** "No tienen sandbox: corren con sus permisos. Sin el guard `cc-plugin-sec-default`, un mod puede aprobar lo que una deny rule bloqueó. Léanlo antes de instalar uno que no escribieron."
+
+**Pasa a:** "Con todas estas piezas, la pregunta cambia: ¿cómo lo configuro para que trabaje solo y bien?"
 -->
 
 ---
 layout: default
 ---
 
-# Permissions & trust
+# 05 · Setup over Prompts
 
-| Mode | Behaviour |
+Best practices moved from the prompt to **your setup**
+
+| What we used to do | What does it now |
 | --- | --- |
-| `manual` | Prompts on first use of each tool (default) |
-| `plan` | **Read-only** — analyzes, touches nothing |
-| `acceptEdits` | Auto-accepts **edits**; still asks on commands |
-| `auto` | A **classifier** approves safe actions, blocks risky |
-| `dontAsk` | Runs only pre-approved tools, denies the rest |
-| `bypassPermissions` | Skips all prompts — *isolated envs only* |
+| Steering | The **model** |
+| Approving | **Auto mode** |
+| Saying no | **Deny rules** and the environment |
+| Checking | Tests, hooks, CI and a **fresh reviewer** |
+| Starting sessions | You, or a **main session** |
 
 <div class="mt-5 text-base">
 
-> 💡 `auto` = a safer long-running `--dangerously-skip-permissions` · `claude --permission-mode auto`, or cycle with `Shift+Tab`.
+> Wherever you step out of the loop, the model, the harness or the environment takes over.
+
+</div>
+
+<div class="abs-br m-6 text-sm opacity-60">Anthropic, "Rethinking Claude Code best practices", Dec 2026</div>
+
+<!--
+**Di:** "Hasta hace poco, las buenas prácticas eran sobre el prompt: decirle 'sigue', llenar el CLAUDE.md de IMPORTANT, y aprobar cada comando a mano o saltarse todo con `--dangerously-skip-permissions`. A fines de 2026 son sobre su configuración."
+
+(Recorre la tabla:) "Dirigir lo hace el modelo. Aprobar, el auto mode. Decir que no, las deny rules y el entorno. Revisar, los tests, los hooks, CI y un revisor con contexto limpio. Y abrir sesiones ya no es solo trabajo de ustedes: una sesión principal puede abrir las demás."
+
+**Clave:** "Las sesiones corren horas, algunas en la nube. Donde ustedes salen del loop, algo más tiene que tomar el control."
+
+**Pasa a:** "Empecemos por lo más fácil: sacar cosas del CLAUDE.md."
+-->
+
+---
+
+# Trim CLAUDE.md
+
+<div class="grid grid-cols-2 gap-8 mt-4">
+<div>
+
+**Keep**
+- What Claude **can't see** in the code
+- The exact **test command**
+- Each rule's **why**
+
+</div>
+<div>
+
+**Remove**
+- Folder tours, the stack
+- "Think hard" → use `/effort`
+- `IMPORTANT` / `MUST` in caps
+- Step-by-step procedures → a **skill**
+- Fixes for an older model
+- Anything a **linter** can check
+
+</div>
+</div>
+
+```bash
+/doctor prompt-audit   # proposes removals · rerun after a model switch
+/context               # shows the space CLAUDE.md takes
+```
+
+> A rule that must never break becomes a deny rule, a hook or a CI check.
+
+<!--
+**Di:** "Los modelos nuevos necesitan menos instrucciones, y las viejas y enfáticas los pueden desviar. A la izquierda, lo que se queda: lo que Claude no puede ver en el código, el comando exacto de tests, y el porqué de cada regla."
+
+"A la derecha, lo que sale: descripciones de carpetas — Claude lee el código y esas descripciones se vuelven obsoletas. 'Piensa bien' — para eso está `/effort`. Las mayúsculas. Los procedimientos paso a paso, que van en una skill. Parches para errores de un modelo viejo. Y todo lo que un linter puede revisar."
+
+**Clave:** "`/doctor prompt-audit` hace esto por ustedes: propone qué sacar y no cambia nada hasta que acepten. Córranlo de nuevo cada vez que cambien de modelo."
+
+**Pasa a:** "Lo segundo: quién aprueba los comandos."
+-->
+
+---
+layout: default
+---
+
+# Auto mode approves, you set the limits
+
+<div class="text-base">
+
+| Mode | Behaviour |
+| --- | --- |
+| `auto` | **Default** since Aug 2026 · classifier approves safe, blocks risky (unless you asked) |
+| `plan` | **Read-only** — analyzes, touches nothing |
+| `acceptEdits` | Auto-accepts **edits**; still asks on commands |
+| `manual` | Asks on first use of each tool |
+| `dontAsk` | Runs only pre-approved tools (CI) |
+| `bypassPermissions` | Skips all prompts — *isolated envs only* |
+
+</div>
+
+<div class="grid grid-cols-2 gap-6 mt-2 text-sm">
+<div>
+
+**Tell it what you trust** — `autoMode` in `~/.claude/settings.json`: `environment` · `allow` · `soft_deny` · `hard_deny`, each starting `"$defaults"`
+
+</div>
+<div>
+
+**Tune it** — `/auto-mode-setup` drafts it · `claude auto-mode critique` · `/permissions` → Recently blocked
+
+</div>
+</div>
+
+<div class="mt-3 text-base">
+
+> 💡 After **3 blocks in a row**, it stops and asks you.
 
 </div>
 
 <!--
-**Di:** "Tema crítico — es lo que hace que confíen en la herramienta. Seis modos, de menos a más autonomía."
+**Di:** "Tema crítico — es lo que hace que confíen en la herramienta. Desde agosto de 2026 el modo por defecto es **auto**: un clasificador, un segundo modelo, revisa todo menos leer o editar archivos del proyecto. Aprueba lo seguro — correr tests, instalar lo que ya está en el lockfile — y bloquea lo riesgoso que no pidieron, como un force push o un `reset --hard`."
 
-"`manual` — el modo por defecto — pregunta en el primer uso de cada herramienta. `plan` es de solo lectura — analiza pero no toca: ideal para empezar o en repos ajenos. `acceptEdits` auto-acepta las ediciones de archivos, pero sigue preguntando por comandos."
+"El resto de los modos sigue ahí: `plan` de solo lectura, `acceptEdits` para ediciones, `manual` que pregunta en el primer uso, `dontAsk` para CI, y `bypassPermissions` solo en entornos aislados."
 
-"Y el nuevo: **`auto` mode**. Un clasificador revisa cada acción antes de ejecutarla — aprueba las seguras y bloquea las destructivas: borrados masivos, exfiltración de datos, código malicioso. Es la alternativa SEGURA a `--dangerously-skip-permissions`, pensada para tareas largas sin interrupciones. `dontAsk` es para CI: corre solo lo que pre-aprobaste en settings y niega todo lo demás, sin preguntar. Y `bypassPermissions` se salta todo — solo en entornos aislados."
+**Detalle:** "Le dicen en qué confiar con `autoMode`: cuatro listas en lenguaje natural, siempre empezando con `$defaults` para no perder las reglas de Anthropic. `/auto-mode-setup` les escribe un borrador. Y borren sus allow rules viejas: `Bash(git push *)` también deja pasar `--force`."
 
-**Detalle:** "Auto mode se activa con `claude --permission-mode auto` o ciclando con Shift+Tab, y se ajusta con `claude auto-mode`."
+**Clave (tranquiliza):** "Cuando bloquea, Claude prueba otro camino; después de tres bloqueos seguidos, les pregunta. Baja el riesgo, no lo elimina."
 
-**Clave (tranquiliza):** "Aun en `auto`, el clasificador frena lo peligroso — y ustedes siguen aprobando los efectos secundarios reales."
+**Pasa a:** "Y para lo que no tiene vuelta atrás, no se confía en un modelo."
+-->
+
+---
+
+# Deny what you can't undo
+
+<div class="text-lg opacity-80 mb-3"><em>"If Claude gets this wrong once, can you take it back?"</em></div>
+
+<div class="grid grid-cols-2 gap-6">
+<div>
+
+```json
+// .claude/settings.json — repo root
+{ "permissions": { "deny": [
+    "Read(/.env)",
+    "Bash(git * --hard*)",
+    "Bash(git clean *)",
+    "Bash(gh pr merge *)",
+    "Bash(npm publish *)" ] } }
+```
+
+</div>
+<div class="text-base">
+
+- Deny rules are checked **before** the classifier
+- **`/sandbox`**: OS-level limits for Bash — files, folders, hosts
+- Strict: `allowUnsandboxedCommands: false`
+- Long runs: `claude --cloud "<task>"` — own machine, no `.env` or SSH keys, **network secrets**
+
+</div>
+</div>
+
+<div class="mt-4">
+
+> Wrong code can be reverted. A leaked key or lost work can't: make it a rule.
+
+</div>
+
+<!--
+**Di:** "La prueba para saber si algo necesita una regla: si Claude se equivoca una vez, ¿lo pueden deshacer? Código malo se revierte — déjenselo al modelo. Un `.env` que entró al transcript, o trabajo sin commitear que se borró, no tiene vuelta. Eso va como deny rule en `.claude/settings.json`, en la raíz del repo."
+
+"Las deny rules se revisan antes que el clasificador: una llamada que calza nunca llega a él. Pero ven el texto del comando, no lo que hace el proceso. Por eso existe `/sandbox`: límites a nivel de sistema operativo para todo lo que lanza Bash. En modo estricto, Claude no puede reintentar fuera del sandbox."
+
+**Clave:** "Para corridas largas, `claude --cloud`: una máquina propia, sin sus `.env` ni sus llaves SSH, con los secretos como network secrets que Claude usa sin ver."
+
+**Pasa a:** "Eso es la seguridad. Ahora la calidad: ¿cómo sé que lo que hizo está bien?"
+-->
+
+---
+layout: default
+---
+
+# 06 · Verify & Review
+
+**Write the tests first**, then `/verify`
+
+<div class="grid grid-cols-2 gap-8 mt-4 text-base">
+<div>
+
+**Acceptance tests** describe *done*
+- As a user sees it: *"people stay logged in"*
+- Hard to fool: end-to-end · property · differential
+- Commit them, then deny `Edit(/tests/acceptance/**)`
+
+</div>
+<div>
+
+**`/verify`** — Claude runs the app and **proves** the change (output or screenshot)
+- Records `.claude/skills/verify/SKILL.md`: install, start, seed
+- Fresh clone · no screen · test data only
+- Tries something that **should fail**
+- `/run` — just launch it and see it working
+
+</div>
+</div>
+
+<div class="mt-6">
+
+> `verify` is still an instruction. Back it with a hook.
+
+</div>
+
+<!--
+**Di:** "Con auto-aprobación y corridas en la nube, no van a leer cada cambio. Así que antes de tocar código, Claude escribe tests de aceptación que describen 'terminado' como lo vive el usuario: 'la gente sigue logueada'. Son cortos de revisar. Y que sean difíciles de engañar: end-to-end, de propiedades, o diferenciales para migraciones."
+
+"Los revisan, los commitean, y agregan una deny rule para que Claude no pueda editar los tests para que pasen."
+
+"A la derecha, `/verify`: los tests unitarios pueden pasar con la feature rota. `/verify` hace que Claude levante la app y la use como una persona, y lo demuestra con output o un screenshot. Si el repo no tiene la skill, la crea: cómo instalar, levantar, cargar datos — y siempre prueba algo que debería fallar."
+
+**Clave:** "Los tests dicen qué es 'terminado'. `/verify` lo demuestra en la app real."
+
+**Pasa a:** "Pero `/verify` es una instrucción, y Claude se la puede saltar. Para eso, un hook."
+-->
+
+---
+
+# Checks in a hook, not a prompt
+
+```json
+// .claude/settings.json — runs every time Claude tries to finish
+{ "hooks": { "Stop": [{ "hooks": [{ "type": "command", "command": "bash",
+    "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/on-stop.sh"] }] }] } }
+```
+
+<div class="grid grid-cols-2 gap-6 mt-3">
+<div>
+
+```bash
+# .claude/hooks/on-stop.sh
+bash scripts/check.sh >&2 && exit 0
+echo "Checks failed"
+exit 2   # send Claude back to fix it
+```
+
+</div>
+<div class="text-base">
+
+| Exit | What happens |
+| --- | --- |
+| `0` | Claude may stop |
+| `2` | Can't stop · reads stderr · tries again |
+| `1` / other | **Broken hook** → finishes anyway |
+
+</div>
+</div>
+
+<div class="mt-4 text-base">
+
+> Done condition in the prompt: *"You're done when `scripts/check.sh` passes."*
+
+</div>
+
+<!--
+**Di:** "Los prompts no son garantías, y las instrucciones se pueden perder después de una compactación. Un Stop hook corre sus checks cada vez que Claude intenta terminar."
+
+"El hook llama a un script que corre `scripts/check.sh` — todos los checks que exigen antes de un PR. Si pasan, sale con 0 y Claude puede parar. Si no, sale con 2: Claude no puede parar, lee el stderr, y vuelve a intentar."
+
+**Clave (la trampa):** "Ojo con el exit code: un test runner que falla sale con 1, y 1 se toma como hook roto — Claude termina igual, sin reintentar. Conviertan las fallas a 2. La primera vez, rompan un test a propósito para confirmar que lo devuelve."
+
+**Detalle:** "Y pongan la condición de 'terminado' en el prompt: 'terminaste cuando pasa `scripts/check.sh`'."
+
+**Pasa a:** "Con los checks pasando, falta la otra mitad: que alguien más lo revise."
+-->
+
+---
+layout: default
+---
+
+# Review in layers
+
+<div class="text-base">
+
+| When | What | How |
+| --- | --- | --- |
+| **Before the PR** | Checks + app + fresh review | `scripts/check.sh` · `/verify` · `/code-review` |
+| **On the PR** | Bug review with line comments | Code Review or the GitHub Action |
+| **Security** | A separate pass | `/security-review` |
+| **Findings** | Fixed, or closed with a reason | Auto-fix · `/ship` |
+| **Approval** | 0, 1 or 2 people | Branch rules + CODEOWNERS |
+
+</div>
+
+<div class="mt-6">
+
+> A fresh agent **finds**, the PR's agent **fixes**, branch rules **decide**.
+
+</div>
+
+<!--
+**Di:** "La revisión va en capas. Antes del PR: los checks, la app corriendo, y una revisión fresca del diff. En el PR: revisión de bugs con comentarios por línea. Seguridad, en una pasada aparte. Los hallazgos se corrigen o se cierran con una razón. Y la aprobación humana escala con el riesgo: docs sin nadie, cambios normales una persona, los caminos más riesgosos dos."
+
+**Clave (la frase):** "El revisor es otra sesión, con contexto limpio — no la que escribió el código. Tres trabajos separados: un agente fresco encuentra, el agente del PR corrige, y las reglas de la rama deciden si se mergea."
+
+**Pasa a:** "La herramienta del primer paso es `/code-review`."
+-->
+
+---
+
+# /code-review
+
+<div class="grid grid-cols-[3fr_2fr] gap-6 mt-2">
+<div>
+
+```bash
+/code-review                 # current diff
+/code-review high            # effort: low … max
+/code-review 142 --comment   # inline on PR #142
+/code-review --fix           # apply the findings
+/code-review --include-nits  # nits are off by default
+/code-review ultra           # multi-agent cloud review
+```
+
+</div>
+<div class="text-base">
+
+**`REVIEW.md`** at the repo root
+- Read from the **default branch**, so a PR can't change its own rules
+- Keep a nit cap:
+
+```markdown
+- Style and naming are a Nit.
+  Report five at most.
+```
+
+</div>
+</div>
+
+<div class="mt-4">
+
+> `/simplify` = quality only, **no bug hunt**.
+
+</div>
+
+<!--
+**Di:** "`/code-review` busca bugs de correctitud en el diff actual, o en un PR, una rama o una ruta. El nivel de esfuerzo cambia precisión por cobertura: `low` trae pocos hallazgos y seguros; `high` a `max` cubren más. `--comment` deja los hallazgos como comentarios en el PR, `--fix` los aplica al working tree — sin commitear, lean el diff. Y `ultra` es una revisión profunda multi-agente en la nube."
+
+"A la derecha, `REVIEW.md`: le dicen al revisor qué importa en su repo. Se lee desde la rama por defecto, así que un PR no puede aflojar sus propias reglas."
+
+**Clave:** "Mantengan el tope de nits. Sin él, Claude corrige cada nit y las rondas de revisión se multiplican. Y `/simplify` es otra cosa: limpia el código, no busca bugs."
+
+**Pasa a:** "¿Y después de abrir el PR? Que alguien lo cuide hasta el final."
+-->
+
+---
+layout: default
+---
+
+# /ship, /steward, auto-fix
+
+<div class="text-base">
+
+| Command | What it does |
+| --- | --- |
+| `/ship` | Commit, push, open the PR, `/code-review` — then fixes failing checks, conflicts, comments and watches up to **7 days** |
+| `/steward` | Only the watching, on a PR already open |
+| <span class="whitespace-nowrap">`/autofix-pr`</span> | A cloud session that pushes the fixes |
+| **Claude Ship** | Team/Enterprise: Code Review + PR Steward + Claude Approvals (`.claude/approvals.yml`) |
+
+</div>
+
+<div class="mt-6">
+
+> Claude never merges. Branch rules do.
+
+</div>
+
+<!--
+**Di:** "`/ship` hace el trabajo del medio: commitea, pushea, abre el PR, corre `/code-review`, y después se queda en esa rama arreglando lo que vuelva — checks que fallan, conflictos, comentarios — hasta siete días. `/steward` es solo la parte de vigilar, para un PR que ya existe. Y `/autofix-pr` lo mismo pero en una sesión en la nube."
+
+"Para todo el equipo, Claude Ship: Code Review encuentra, PR Steward corrige, y Claude Approvals aprueba según un archivo de políticas."
+
+**Clave:** "Ninguno mergea. `/ship` nunca mergea, PR Steward nunca aprueba ni mergea. Quien decide son las reglas de la rama. Y `/ship` y `/steward` los escriben ustedes — Claude no los inicia solo."
 
 **Pasa a:** "Con eso claro, vamos a lo más impresionante que llegó en 2026."
 -->
@@ -528,7 +930,7 @@ layout: default
 layout: default
 ---
 
-# 05 · Capabilities · 2026
+# 07 · Capabilities · 2026
 
 **Dynamic workflows** — the headline feature
 
@@ -565,7 +967,8 @@ layout: default
 /goal      # define when it is *done*
 /loop      # repeat until a condition holds
 /schedule  # cron-style, no session open
-claude --bg "<task>"  # whole session, detached
+claude --bg "<task>"     # whole session, detached
+claude --cloud "<task>"  # own cloud machine
 ```
 
 | Tool | Scope | Scale |
@@ -573,11 +976,12 @@ claude --bg "<task>"  # whole session, detached
 | **Subagent** | Quiet context | ~10 |
 | **Agent team** | Debate | 3–5 sessions |
 | **Workflow** | Huge + verified | 100s of agents |
+| **Project** *(beta)* | Coordinator + cloud threads | Many PRs |
 
 <!--
-**Di:** "De asistente a 'se conduce solo'. Estos comandos definen la autonomía: `/goal` fija cuándo está terminado, `/loop` repite hasta cumplir una condición, `/schedule` lo corre sin sesión abierta, tipo cron. Y `claude --bg` lanza una sesión entera en segundo plano — `claude agents` las lista."
+**Di:** "De asistente a 'se conduce solo'. Estos comandos definen la autonomía: `/goal` fija cuándo está terminado, `/loop` repite hasta cumplir una condición, `/schedule` lo corre sin sesión abierta, tipo cron. Y `claude --bg` lanza una sesión entera en segundo plano — `claude agents` las lista. `claude --cloud` va más lejos: la sesión corre en su propia máquina en la nube, sigue con el laptop cerrado, y la siguen desde claude.ai/code o el celular."
 
-(Tabla) "Y para escalar: subagentes para tareas paralelas chicas, equipos para debatir una decisión, workflows para lo masivo y verificado."
+(Tabla) "Y para escalar: subagentes para tareas paralelas chicas, equipos para debatir una decisión, workflows para lo masivo y verificado. Y Projects, en beta: una sesión coordinadora parte el trabajo en threads, cada uno en la nube con su propio PR — ustedes hablan con una sola sesión."
 
 **Clave (la regla):** "Elige la herramienta más pequeña que resuelva. No lances 100 agentes para un bug de una línea."
 
@@ -594,27 +998,27 @@ layout: default
 <div>
 
 **Reach for it**
-- Small, well-scoped fix → just ask
+- Small fix → just ask
 - Fuzzy design → **plan mode** first
 - Big mechanical change → **workflow**
-- Risky repo → plan + **hooks**
+- Long run → `--cloud` + **check.sh hook**
 
 </div>
 <div>
 
 **Watch out**
 - Dumping huge context — keep it lean
-- Skipping the plan on vague tasks
-- Auto-approving in unknown repos
+- Old broad allow rules (`Bash(*)`)
+- Rules only in `CLAUDE.md` that must never break
 - Not reading the final **diff**
 
 </div>
 </div>
 
 <!--
-**Di:** "Seamos honestos — no es una bala de plata. Izquierda: cuándo brilla. Un fix chico y claro, pídelo directo. ¿Diseño difuso? Modo plan primero. ¿Cambio mecánico grande? Workflow. ¿Repo delicado? Plan más hooks."
+**Di:** "Seamos honestos — no es una bala de plata. Izquierda: cuándo brilla. Un fix chico y claro, pídelo directo. ¿Diseño difuso? Modo plan primero. ¿Cambio mecánico grande? Workflow. ¿Corrida larga? En la nube, con el hook de `check.sh` que no lo deja terminar hasta que pase."
 
-"Derecha: los errores típicos. No le tires un contexto gigante. No te saltes el plan en tareas vagas. No autoapruebes en repos que no conoces."
+"Derecha: los errores típicos. No le tires un contexto gigante. Borren las allow rules viejas y amplias, tipo `Bash(*)`. Y una regla que nunca se puede romper no va solo en CLAUDE.md: va como deny rule, hook o check de CI."
 
 **Clave (la más importante, recálcala):** "Y siempre, siempre lean el diff final. La responsabilidad sigue siendo de ustedes."
 
@@ -680,18 +1084,23 @@ layout: default
 
 ---
 
-# 06 · This Repo
+# 08 · This Repo
 
-<div class="grid grid-cols-2 gap-8 mt-4">
+<div class="grid grid-cols-4 gap-6 mt-6">
 <div>
 
 **Understand**
 - capabilities
 - under-the-hood
+- best-practices
 - skills
+
+</div>
+<div>
 
 **Set up**
 - setup
+- mods
 - creating-agents
 - creating-mcp
 
@@ -703,6 +1112,9 @@ layout: default
 - planning
 - prompting
 - code-review-and-git
+
+</div>
+<div>
 
 **Make it durable**
 - session-continuity
@@ -718,20 +1130,20 @@ layout: default
 </div>
 
 <!--
-**Di:** "Esto se lo llevan a casa. Está organizado en cuatro bloques: entender, configurar, ejecutar, y hacerlo durable. No voy a leer cada archivo."
+**Di:** "Esto se lo llevan a casa. Está organizado en cuatro bloques: entender, configurar, ejecutar, y hacerlo durable. No voy a leer cada archivo — pero dos son nuevos: `best-practices`, con todo lo de la sección 5 y 6, y `mods`."
 
 **Clave:** "El README es el índice — empiecen ahí. Y `setup.sh` les deja todo listo de forma guiada."
 
 **Invita:** "Clónenlo y sigan el orden de arriba a abajo."
 
-**Pasa a:** "Y si quieren empezar AHORA mismo, son tres comandos."
+**Pasa a:** "Y si quieren empezar AHORA mismo, son cuatro pasos."
 -->
 
 ---
 
 # Quick Start
 
-```bash {1-2|4-5|7-9|all}
+```bash {1-2|4-5|7-9|11-13|all}
 # 1. Install Claude Code
 curl -fsSL https://claude.ai/install.sh | bash
 
@@ -741,14 +1153,18 @@ claude plugin install superpowers@claude-plugins-official
 # 3. In your project
 claude
 > /init
+
+# 4. Trim it, then prove each change
+> /doctor prompt-audit
+> /verify
 ```
 
-> 💡 `/init` writes `CLAUDE.md` — then every task follows the loop.
+> 💡 `/init` writes `CLAUDE.md`, trim it, then `/verify` proves each change.
 
 <!--
-**Di:** (avanza con clics) "Tres pasos para probarlo esta noche. Uno: instalan. Dos: agregan la capa de skills — planificación, workflows, todo lo que vimos. Tres: dentro del proyecto, `/init` genera el CLAUDE.md con el contexto del repo."
+**Di:** (avanza con clics) "Cuatro pasos para probarlo esta noche. Uno: instalan. Dos: agregan la capa de skills — planificación, workflows, todo lo que vimos. Tres: dentro del proyecto, `/init` genera el CLAUDE.md con el contexto del repo. Cuatro: `/doctor prompt-audit` lo recorta a lo que el modelo de verdad necesita, y `/verify` demuestra en la app real que cada cambio funciona."
 
-**Clave (cierre):** "A partir de ahí, cada tarea sigue el mismo ciclo que vimos hoy."
+**Clave (cierre):** "A partir de ahí, cada tarea sigue el mismo ciclo que vimos hoy — y los checks, no el prompt, deciden cuándo está terminado."
 
 **Si hay demo:** hazla acá o justo antes de esta slide.
 
