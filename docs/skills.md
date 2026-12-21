@@ -207,6 +207,9 @@ Skills change *how* Claude works. The other extension points answer different qu
 - **Subagent** — a delegated context window for work that would flood the main conversation. A subagent can preload skills (`skills:` in its frontmatter), and a skill can run *as* a subagent (`context: fork`). See [Creating Agents](creating-agents.md).
 - **MCP** — tools for external systems and authoritative data. See [Setup → MCP](setup.md#mcp-servers) and [Creating Your Own MCP](creating-mcp.md).
 - **Hook** — a rule that must hold every single time. A skill can be skipped; a hook can't. See [Memory & Rules](memory-and-rules.md).
+- **Mod** — a plugin whose code runs inside Claude Code: it can draw panes, bands and status text, add commands, and approve or deny tool calls. Use one when the change is to Claude Code itself rather than to how Claude works. See [Mods](mods.md).
+
+Bundled skills worth knowing: `/verify` (run the app and prove a change works; records `.claude/skills/verify/SKILL.md`), `/run`, `/code-review`, `/simplify`, `/ship`, `/steward`, `/doctor` (including `/doctor prompt-audit`, which flags skill and `CLAUDE.md` lines the current model no longer needs), and `/plugin-authoring` for mods.
 
 They compose: you type `/superpowers:brainstorming`, the skill dispatches `Explore` subagents, those call Context7 over MCP, and a `PreToolUse` hook lints every edit.
 

@@ -13,7 +13,9 @@ For a guided install, run [`setup.sh`](../setup.sh) from the repo root (`./setup
 - [MCP Servers](#mcp-servers)
 - [CCStatusLine](#ccstatusline)
 - [Commit attribution](#commit-attribution)
+- [Permissions, auto mode and sandbox](#permissions-auto-mode-and-sandbox)
 - [Hooks](#hooks)
+- [Mods](mods.md) (separate guide)
 
 ---
 
@@ -585,6 +587,21 @@ An empty string hides that line; `sessionUrl: false` drops the session link. The
 
 ---
 
+## Permissions, auto mode and sandbox
+
+Auto mode is the default permission mode: a classifier approves safe actions and blocks risky ones you didn't ask for. Set it up once, in this order (each step is explained in [Best Practices → Approving](best-practices.md#2-approving-auto-mode-deny-rules-sandbox-cloud)):
+
+```bash
+/permissions            # remove old broad allow rules; see "Recently blocked"
+/auto-mode-setup        # draft autoMode trust lists (read before accepting)
+claude auto-mode critique
+/sandbox                # OS-level limits on files, folders and hosts for Bash
+```
+
+Then commit team deny rules for secrets and irreversible commands in `.claude/settings.json` (`Read(/.env)`, `Bash(git * --hard*)`, `Bash(gh pr merge *)`, …) and keep personal ones (`Read(~/.ssh/**)`, `Read(~/.aws/**)`, `permissions.ask` for `Bash(git push *)`) in `~/.claude/settings.json`.
+
+---
+
 ## Hooks
 
 Hooks are handlers that Claude Code executes automatically at specific points in the session lifecycle — session start, prompt submit, before or after a tool call, when Claude stops, when a subagent finishes, when a file changes, and more (30+ events). They run outside Claude's context and can block, modify, or log activity without consuming tokens. Handler types: `command` (shell), `http` (POST to a URL), `mcp_tool`, `prompt` (a quick model check), and `agent` (a subagent verifier).
@@ -632,7 +649,7 @@ Hooks are configured in `settings.json` under the `hooks` key (or interactively 
 }
 ```
 
-Exit codes: `0` = proceed (stdout may be parsed as JSON for finer control); `2` = **block** the action and feed stderr back to Claude; any other non-zero = non-blocking error shown to you, action proceeds. Use `${CLAUDE_PROJECT_DIR}` to reference scripts in the repo (`"command": "${CLAUDE_PROJECT_DIR}/.claude/hooks/lint.sh"`).
+Exit codes: `0` = proceed (stdout may be parsed as JSON for finer control); `2` = **block** the action and feed stderr back to Claude; any other non-zero = non-blocking error shown to you, action proceeds. That last case bites on `Stop` hooks: a test runner that fails with exit `1` counts as a broken hook, so Claude finishes anyway. Convert failures to `2` (`npm test >&2 || { echo "Tests failed"; exit 2; }`). Hooks are cancelled after ten minutes unless you set a `timeout`. A full Stop-hook gate around `scripts/check.sh` is in [Best Practices → Run your checks in a hook](best-practices.md#run-your-checks-in-a-hook). Use `${CLAUDE_PROJECT_DIR}` to reference scripts in the repo (`"command": "${CLAUDE_PROJECT_DIR}/.claude/hooks/lint.sh"`).
 
 > The `hookify` plugin (`claude plugin install hookify@claude-plugins-official`) writes hooks from plain-language rules, and the built-in `update-config` skill does the same when you say "from now on, whenever X…".
 

@@ -15,7 +15,7 @@ How to make a rule *stick* — like "every commit must be atomic, short, and hav
 
 | Where | Scope | Reliability | Good for |
 |-------|-------|-------------|----------|
-| **`CLAUDE.md`** | One repo (or all, from `~/.claude/CLAUDE.md`), every session | High (always in context) but model *follows*, can lapse | Project conventions, do-not-touch, stack facts |
+| **`CLAUDE.md`** | One repo (or all, from `~/.claude/CLAUDE.md`), every session | High (always in context) but model *follows*, can lapse | What the code can't show: the test command, do-not-touch areas, external constraints |
 | **Auto memory** | One project, written by Claude | Medium (index loaded each session, details recalled) | Learned preferences, corrections, project facts |
 | **Hook / setting** | Wherever configured | Deterministic — the harness runs it, not the model | Hard rules that must hold *every single time* |
 
@@ -31,7 +31,20 @@ How to make a rule *stick* — like "every commit must be atomic, short, and hav
 
 Files are discovered walking up from the working directory, and a `CLAUDE.md` can pull in others with `@path/to/file.md` imports. Edit them in-session with `/memory`.
 
-The crucial distinction: **`CLAUDE.md` and memory are instructions Claude reads and usually obeys. A hook is enforced by the harness, so it cannot be skipped.** If a rule is a strong preference, an instruction is enough. If it must be guaranteed, you need a hook.
+The crucial distinction: **`CLAUDE.md` and memory are instructions Claude reads and usually obeys. A hook, a deny rule or a CI check is enforced outside the model, so it cannot be skipped.** If a rule is a strong preference, an instruction is enough. If it must be guaranteed, you need one of those.
+
+### What belongs in `CLAUDE.md` now
+
+Current models need fewer instructions, and emphatic old ones can push them off track ([Best Practices → Steering](best-practices.md#1-steering-remove-unnecessary-instructions)). Run **`/doctor prompt-audit`** to check `CLAUDE.md` and skills against the current model; it proposes removals and changes nothing until you agree. `/context` shows how much space the files take.
+
+| Keep | Remove |
+|------|--------|
+| What Claude can't see in the code (a legacy service, an external constraint) | Folder tours and stack descriptions |
+| The exact test command | "Think hard" / "be thorough": set `/effort` instead |
+| Each rule's *why* | `IMPORTANT` / `MUST` in capitals |
+| One plain sentence for each enforced rule (auto mode and Project threads read it) | Step-by-step procedures: make them a [skill](skills.md) |
+| | Fixes for an older model's mistakes |
+| | Anything a linter or hook can check |
 
 ---
 
@@ -132,8 +145,12 @@ Examples that *must* be hooks, not memory:
 | "Run the linter before every file write" | `PreToolUse` hook on `Edit`/`Write` |
 | "Never add Claude's co-author trailer" | `attribution` setting |
 | "Never let *any* commit keep an AI co-author trailer" | `commit-msg` git hook |
-| "Block task completion until tests pass" | `TaskCompleted` hook |
+| "Block task completion until tests pass" | `TaskCompleted` hook, or a `Stop` hook that exits `2` while `scripts/check.sh` fails |
 | "Notify me when a long task finishes" | `Stop` hook |
+| "Never read `.env`" / "never force-push" | `permissions.deny` rule (`Read(/.env)`, `Bash(git * --hard*)`) |
+| "Never let the tests be weakened to pass" | Deny rule `Edit(/tests/acceptance/**)` + CODEOWNERS + branch protection |
+
+The test for whether something needs an enforced rule: **if Claude gets it wrong once, can you take it back?** Wrong code can be reverted, so leave it to the model. Lost uncommitted work or a leaked key can't: make it a deny rule. The full deny-rule and sandbox setup is in [Best Practices → Approving](best-practices.md#2-approving-auto-mode-deny-rules-sandbox-cloud).
 
 Examples that are fine as memory / `CLAUDE.md` instructions (preferences, not guarantees):
 
@@ -160,7 +177,8 @@ The `update-config` skill can set up hooks for you when you describe an automate
 ## Decision guide
 
 ```
-Rule must hold EVERY time, no exceptions?        → Setting or hook (settings.json / git hook)
+Mistake can't be undone (secrets, lost work)?    → Deny rule in .claude/settings.json (+ sandbox)
+Rule must hold EVERY time, no exceptions?        → Setting or hook (settings.json / git hook / CI)
 Rule is a strong preference for THIS repo?       → CLAUDE.md
 Rule is how YOU like to work, everywhere?        → Memory (feedback type)
 One-off for this task only?                      → Just say it in the prompt

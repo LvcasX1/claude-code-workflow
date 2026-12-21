@@ -64,9 +64,9 @@ claude
 > /init
 ```
 
-That is enough to get the structured workflow running. `/init` generates `CLAUDE.md` and from that point every task follows the Research → Plan → Execute → Review → Ship loop enforced by Superpowers skills. Run `/skills` to see what's loaded.
+That is enough to get the structured workflow running. `/init` generates `CLAUDE.md` and from that point every task follows the Research → Plan → Execute → Review → Ship loop enforced by Superpowers skills. Run `/skills` to see what's loaded. Before handing Claude long or unattended tasks, add the checks from [Best Practices](docs/best-practices.md#checklist): deny rules, `/verify`, a Stop hook around `scripts/check.sh`, and `REVIEW.md`.
 
-The documentation below covers the full picture: what Claude Code can do as of late 2026, how it works internally, the planning and review discipline, and how to keep work continuous across sessions.
+The documentation below covers the full picture: what Claude Code can do as of December 2026, the setup that makes long unattended runs safe, how it works internally, the planning and review discipline, and how to keep work continuous across sessions.
 
 ---
 
@@ -78,7 +78,8 @@ The guide is split into focused topics under [`docs/`](docs/).
 
 | Doc | What it covers |
 |-----|----------------|
-| **[Claude Code Capabilities (Nov 2026)](docs/capabilities.md)** | The current feature landscape: dynamic workflows, `/goal` & `/loop`, scheduled/background agents, subagents vs teams vs workflows, ToolSearch, the Claude 5 model lineup. |
+| **[Claude Code Capabilities (Dec 2026)](docs/capabilities.md)** | The current feature landscape: dynamic workflows, `/goal` & `/loop`, scheduled/background agents, cloud sessions and Projects, auto mode, `/verify` and review, mods, subagents vs teams vs workflows, the Claude 5 model lineup. |
+| **[Best Practices: Setup Over Prompts](docs/best-practices.md)** | Anthropic's late-2026 practices: trim `CLAUDE.md` (`/doctor prompt-audit`), auto mode + deny rules + sandbox, cloud sessions, tests first, `/verify`, Stop-hook checks, CI, `REVIEW.md`, `/ship`, Projects. |
 | **[Under the Hood — The Agent Loop](docs/under-the-hood.md)** | How Claude Code actually works: the message-array core, the 11-stage agent loop, the tool system, the source tree — drawing on [ccunpacked.dev](https://ccunpacked.dev/). |
 | **[Skills](docs/skills.md)** | Skills replaced custom slash commands: anatomy, frontmatter, arguments, invocation control, where they live, writing your own, and how they relate to subagents, MCP, and hooks. |
 
@@ -86,7 +87,8 @@ The guide is split into focused topics under [`docs/`](docs/).
 
 | Doc | What it covers |
 |-----|----------------|
-| **[Setup](docs/setup.md)** | Installing the CLI, plugins and marketplaces, Superpowers, the [mattpocock/skills](https://github.com/mattpocock/skills) grilling skills, Caveman, Graphify, MCP integrations, ccstatusline, commit attribution, and hooks. |
+| **[Setup](docs/setup.md)** | Installing the CLI, plugins and marketplaces, Superpowers, the [mattpocock/skills](https://github.com/mattpocock/skills) grilling skills, Caveman, Graphify, MCP integrations, ccstatusline, commit attribution, permissions/auto mode/sandbox, and hooks. |
+| **[Mods](docs/mods.md)** | Plugins whose code runs inside Claude Code: panes, bands, themes, status line, commands, tool-call hooks. Anatomy, `plugin-authoring`, test/install/share, and the security model. |
 | **[Creating Agents by Repo](docs/creating-agents.md)** | Purpose-built per-repo subagents: definition files, frontmatter (tools, skills, MCP scoping, memory), model/effort/isolation. |
 | **[Creating Your Own MCP](docs/creating-mcp.md)** | Build a project-context MCP server in TypeScript end to end. |
 
@@ -97,7 +99,7 @@ The guide is split into focused topics under [`docs/`](docs/).
 | **[The Workflow](docs/workflow.md)** | The Research → Plan → Execute → Review → Ship loop, repo init, building knowledge (custom MCP + Graphify knowledge graph), and agent dispatch. |
 | **[Planning: Plan Mode vs Superpowers](docs/planning.md)** | The two planning approaches compared, when to use which, and where the `grill-me` grilling step fits. |
 | **[Prompting](docs/prompting.md)** | The skill-first, MCP-second, task-last prompting pattern. |
-| **[Code Review & Git Flow](docs/code-review-and-git.md)** | The review loop (`/code-review` with `--comment` / `--fix`, `/simplify`, two-axis review) and commit discipline (atomic, no co-authoring). |
+| **[Code Review & Git Flow](docs/code-review-and-git.md)** | The review layers (`/verify`, `/code-review` levels and flags incl. `ultra`, `/security-review`, `/simplify`, `REVIEW.md`, `/ship`, `/steward`, auto-fix, Claude Ship, two-axis review) and commit discipline (atomic, no co-authoring). |
 
 ### Make it durable
 
@@ -106,7 +108,7 @@ The guide is split into focused topics under [`docs/`](docs/).
 | **[Working Across Sessions](docs/session-continuity.md)** | Resume work like opencode: handoff docs, progress files, plans as resumable state, episodic memory. |
 | **[Memory & Project Rules](docs/memory-and-rules.md)** | `CLAUDE.md` locations, `.claude/rules/`, auto memory, and encoding standing rules — e.g. "atomic commits, no co-author" — as instructions, settings, or hooks. |
 
-> New here? Read **[Capabilities](docs/capabilities.md)** → **[The Workflow](docs/workflow.md)** → **[Planning](docs/planning.md)**, then set up via **[Setup](docs/setup.md)**.
+> New here? Read **[Capabilities](docs/capabilities.md)** → **[Best Practices](docs/best-practices.md)** → **[The Workflow](docs/workflow.md)** → **[Planning](docs/planning.md)**, then set up via **[Setup](docs/setup.md)**.
 
 ---
 

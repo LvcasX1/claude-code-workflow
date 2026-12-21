@@ -28,25 +28,23 @@ Every new repository starts with `/init`. This command instructs Claude to explo
 /init
 ```
 
-`CLAUDE.md` is the project's standing instructions for Claude. It tells the agent what the project does, which patterns to follow, which files not to touch, and any project-specific constraints. Claude reads this file at the start of every session.
+`CLAUDE.md` is the project's standing instructions for Claude, read at the start of every session. Keep it to **what Claude can't see in the code**: the exact test command, a legacy service nothing references directly, a constraint that lives in someone's head. Claude reads the code itself, so a tour of the stack or the folder structure only goes stale. Trim what `/init` generates, and run `/doctor prompt-audit` after switching models to find lines the current model no longer needs.
 
 A minimal `CLAUDE.md` looks like this:
 
 ```markdown
-# Project Context
+# Project notes
 
-This is a TypeScript REST API built with Express and Prisma.
-
-## Conventions
-- Use async/await, not callbacks
-- All database access goes through the repository layer in src/repositories/
-- Run `npm test` before committing
-
-## Do Not Modify
-- src/migrations/ — managed by the DBA team
+- Test command: `npm test -- --runInBand` (the suite shares one database).
+- Use the auth helper in API routes, because it refreshes expired tokens.
+- The billing service at billing.internal is called only from cron jobs, so
+  check `jobs/` before changing invoice fields.
+- Don't edit `src/migrations/`: the DBA team owns them. (Also a deny rule.)
 ```
 
-`CLAUDE.md` is also where standing project rules live — see [Memory & Rules](memory-and-rules.md) for when a rule belongs here, in memory, or in a hook.
+Each rule says *why*, and none is in capitals. A rule that must never be broken also becomes a deny rule, a hook or a CI check: see [Best Practices](best-practices.md#1-steering-remove-unnecessary-instructions) and [Memory & Rules](memory-and-rules.md) for when a rule belongs here, in memory, or in a hook.
+
+Before the first real task, also add a `verify` skill (`/verify` drafts `.claude/skills/verify/SKILL.md`) and a `scripts/check.sh` with a Stop hook, so every task ends with Claude proving the change works. See [Checking](best-practices.md#3-checking-tests-verify-hooks-ci-review).
 
 ---
 
